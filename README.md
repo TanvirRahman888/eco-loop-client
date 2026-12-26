@@ -1,36 +1,140 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+
+# EcoLoop — Smart Waste Collection & Recycling
+
+EcoLoop is a role-based waste collection and recycling
+management platform designed to connect customers,
+collection operators, and administrators.
+
+## Project Status
+
+The frontend application is currently under active
+development.
+
+The existing Express backend provides authentication,
+collection request management, payment processing,
+recycling operations, notifications, and dashboard APIs.
+
+Additional assignment-required integrations will be
+completed during subsequent development milestones.
+
+## Technology Stack
+
+### Current Frontend Foundation
+
+- Next.js App Router
+- React
+- TypeScript
+- Tailwind CSS
+- Turbopack
+- ESLint
+
+### Planned Integrations
+
+- ShadCN UI
+- Better Auth
+- TanStack Query
+- React Hook Form
+- Zod
+- Lucide React
+- Motion
+- Recharts
+- Sonner
+- Cloudinary
+- AI Waste Management Assistant
+
+## Application Roles
+
+### Customer
+
+- Browse waste categories
+- Request waste collection
+- Track collection progress
+- Manage payments
+- Manage profile information
+
+### Operator
+
+- View assigned collection requests
+- Schedule waste pickups
+- Record actual collected waste
+- Confirm final collection fees
+- Process recyclable waste
+
+### Administrator
+
+- Manage platform resources
+- Manage customers and operators
+- Approve and assign collection requests
+- Review payments
+- Monitor dashboard statistics
 
 ## Getting Started
 
-First, run the development server:
+### Prerequisites
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+- Node.js 24
+- npm
+- EcoLoop backend application
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### Install Dependencies
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+    npm ci
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### Environment Configuration
 
-## Learn More
+Create `.env.local` using `.env.example` as a template.
 
-To learn more about Next.js, take a look at the following resources:
+    NEXT_PUBLIC_APP_URL=http://localhost:3000
+    NEXT_PUBLIC_API_URL=http://localhost:5000
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Do not expose private backend credentials through
+frontend environment variables.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+### Start Development Server
 
-## Deploy on Vercel
+    npm run dev
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Frontend application:
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+    http://localhost:3000
+
+Backend application:
+
+    http://localhost:5000
+
+## Available Scripts
+
+| Command | Purpose |
+|---|---|
+| npm run dev | Start development server |
+| npm run build | Create production build |
+| npm start | Start production server |
+| npm run lint | Check code quality |
+| npm run typecheck | Generate route types and validate TypeScript |
+
+## Backend Integration
+
+The frontend communicates with the EcoLoop Express API.
+
+Authentication is managed by the existing Better Auth
+backend.
+
+Protected application endpoints require JWT access
+tokens.
+
+Business rules, resource authorization, payment
+verification, and final collection fees remain
+server-side responsibilities.
+
+## Backend Repository
+
+https://github.com/TanvirRahman888/eco-loop-server
+
+## Development Status
+
+Frontend development is organized into incremental
+milestones.
+
+Comprehensive integration testing, production deployment,
+and assignment submission verification will be completed
+after the required application features are implemented.
