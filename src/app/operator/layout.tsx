@@ -1,14 +1,21 @@
 
 import type { Metadata } from "next";
 
-import type { ReactNode } from "react";
+import {
+  Suspense,
+  type ReactNode,
+} from "react";
 
 import {
   DashboardShell,
 } from "@/components/dashboard/dashboard-shell";
 
+import {
+  DashboardLayoutSkeleton,
+} from "@/components/dashboard/dashboard-layout-skeleton";
+
 // =====================================
-// Operator Metadata
+// Operator Dashboard Metadata
 // =====================================
 
 export const metadata: Metadata = {
@@ -16,12 +23,13 @@ export const metadata: Metadata = {
 
   robots: {
     index: false,
+
     follow: false,
   },
 };
 
 // =====================================
-// Operator Layout
+// Operator Dashboard Layout
 // =====================================
 
 export default function OperatorLayout({
@@ -30,8 +38,12 @@ export default function OperatorLayout({
   children: ReactNode;
 }) {
   return (
-    <DashboardShell role="operator">
-      {children}
-    </DashboardShell>
+    <Suspense
+      fallback={<DashboardLayoutSkeleton />}
+    >
+      <DashboardShell role="operator">
+        {children}
+      </DashboardShell>
+    </Suspense>
   );
 }

@@ -1,14 +1,12 @@
 
 import {
-  DashboardWelcome,
-} from "@/components/dashboard/dashboard-welcome";
+  OperatorDashboard,
+} from "@/components/dashboard/operator/operator-dashboard";
 
 // =====================================
 // Operator Dashboard Page
 // =====================================
 
 export default function OperatorDashboardPage() {
-  return (
-    <DashboardWelcome role="operator" />
-  );
+  return <OperatorDashboard />;
 }
