@@ -1,3 +1,4 @@
+
 "use client";
 
 import Link from "next/link";
@@ -64,6 +65,10 @@ import {
 import {
   CancelRequestDialog,
 } from "@/components/dashboard/customer/requests/cancel-request-dialog";
+
+import {
+  CustomerPaymentAction,
+} from "@/components/dashboard/customer/payments/customer-payment-action";
 
 import {
   useCustomerCollectionRequest,
@@ -145,11 +150,13 @@ function BackToRequestsButton() {
 
 function CustomerRequestDetailContent({
   id,
+
   scope,
 }: CustomerRequestDetailContentProps) {
   const query =
     useCustomerCollectionRequest(
       scope,
+
       id
     );
 
@@ -303,7 +310,8 @@ function CustomerRequestDetailContent({
     );
   }
 
-  const request = state.data;
+  const request =
+    state.data;
 
   // ===================================
   // Response Integrity Check
@@ -337,6 +345,29 @@ function CustomerRequestDetailContent({
     isTerminalRequestStatus(
       request.status
     );
+
+  // ===================================
+  // Payment Section Visibility
+  // ===================================
+
+  const showPaymentSection =
+    request.status === "COLLECTED" ||
+    request.status === "AWAITING_PAYMENT" ||
+    request.status === "PAID" ||
+    request.status === "COMPLETED" ||
+    request.paymentStatus === "PENDING" ||
+    request.paymentStatus === "FAILED" ||
+    request.paymentStatus === "PAID";
+
+  // ===================================
+  // Disable Payment On Stale Request
+  // ===================================
+
+  const paymentDisabled =
+    query.isFetching ||
+    query.isError ||
+    cancel.isPending ||
+    Boolean(state.refreshError);
 
   // ===================================
   // Request Detail Interface
@@ -451,6 +482,18 @@ function CustomerRequestDetailContent({
             request={request}
           />
 
+          {/* Customer Payment */}
+
+          {showPaymentSection && (
+            <CustomerPaymentAction
+              request={request}
+              scope={scope}
+              disabled={
+                paymentDisabled
+              }
+            />
+          )}
+
           {/* Request Management */}
 
           {!isTerminal && (
@@ -508,7 +551,6 @@ function CustomerRequestDetailContent({
           />
 
         </div>
-
       </div>
     </div>
   );

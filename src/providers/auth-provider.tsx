@@ -30,9 +30,9 @@ import type { AuthState, CurrentUser } from "@/types/auth";
 
 import type { ProtectedQueryScope } from "@/lib/query/query-keys";
 
-import {
-  AUTH_EVENTS,
-} from "@/lib/auth/auth-events";
+import { AUTH_EVENTS } from "@/lib/auth/auth-events";
+
+import { clearPendingPaymentReference } from "@/lib/payments/pending-payment-storage";
 
 // =====================================
 // Authentication Context Contract
@@ -179,7 +179,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
             status: "error",
             user: null,
             error:
-              "Sign-out could not be confirmed. Please retry signing out before continuing.",
+              "Your session could not be verified. Please retry authentication before continuing.",
           });
 
           return null;
@@ -191,46 +191,35 @@ export function AuthProvider({ children }: AuthProviderProps) {
     return operation;
   }, [queryClient]);
 
+  // =====================================
+  // Unauthorized Session Recovery
+  // =====================================
 
+  useEffect(() => {
+    function handleUnauthorized() {
+      if (
+        signingOut.current ||
+        logoutBlocked.current ||
+        unauthorizedRecovery.current
+      ) {
+        return;
+      }
 
-// =====================================
-// Unauthorized Session Recovery
-// =====================================
+      unauthorizedRecovery.current = true;
 
-useEffect(() => {
-  function handleUnauthorized() {
-    if (
-      signingOut.current ||
-      logoutBlocked.current ||
-      unauthorizedRecovery.current
-    ) {
-      return;
+      queueMicrotask(() => {
+        void refreshSession().finally(() => {
+          unauthorizedRecovery.current = false;
+        });
+      });
     }
 
-    unauthorizedRecovery.current = true;
+    window.addEventListener(AUTH_EVENTS.unauthorized, handleUnauthorized);
 
-    queueMicrotask(() => {
-      void refreshSession()
-        .finally(() => {
-          unauthorizedRecovery.current =
-            false;
-        });
-    });
-  }
-
-  window.addEventListener(
-    AUTH_EVENTS.unauthorized,
-    handleUnauthorized
-  );
-
-  return () => {
-    window.removeEventListener(
-      AUTH_EVENTS.unauthorized,
-      handleUnauthorized
-    );
-  };
-}, [refreshSession]);
-
+    return () => {
+      window.removeEventListener(AUTH_EVENTS.unauthorized, handleUnauthorized);
+    };
+  }, [refreshSession]);
 
   // ===================================
   // Observe Better Auth Session
@@ -270,6 +259,8 @@ useEffect(() => {
       return;
     }
 
+    const departingUserId = state.user?.userId ?? sessionUserId;
+
     signingOut.current = true;
 
     logoutBlocked.current = true;
@@ -287,6 +278,13 @@ useEffect(() => {
 
         try {
           await signOutSession();
+
+          // Remove only the checkout reference
+          // associated with the departing user.
+
+          if (departingUserId) {
+            clearPendingPaymentReference(departingUserId);
+          }
 
           logoutBlocked.current = false;
 
@@ -313,7 +311,7 @@ useEffect(() => {
     queue.current = operation;
 
     await operation;
-  }, [queryClient]);
+  }, [queryClient, state.user?.userId, sessionUserId]);
 
   // ===================================
   // Protected Query Scope

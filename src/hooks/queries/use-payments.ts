@@ -19,22 +19,33 @@ import type {
 } from "@/types/payment";
 
 // =====================================
+// Customer Payment Detail Options
+// =====================================
+
+interface CustomerPaymentDetailOptions {
+  verifyLatest?: boolean;
+}
+
+// =====================================
 // Customer Payment Queries
 // =====================================
 
 export function useCustomerPayments(
   scope: ProtectedQueryScope,
+
   query?: CustomerPaymentListQuery
 ) {
   const keys =
     QUERY_KEYS.protected.forScope(scope);
 
   return useQuery({
-    queryKey: keys.payments.list(query),
+    queryKey:
+      keys.payments.list(query),
 
     queryFn: ({ signal }) =>
       customerPaymentService.list(
         query,
+
         signal
       ),
 
@@ -44,25 +55,54 @@ export function useCustomerPayments(
   });
 }
 
+// =====================================
+// Customer Payment Detail Query
+// =====================================
+
 export function useCustomerPayment(
   scope: ProtectedQueryScope,
-  id: string
+
+  id: string,
+
+  options: CustomerPaymentDetailOptions = {}
 ) {
   const keys =
     QUERY_KEYS.protected.forScope(scope);
 
+  const verifyLatest =
+    options.verifyLatest === true;
+
   return useQuery({
-    queryKey: keys.payments.detail(id),
+    queryKey:
+      keys.payments.detail(id),
 
     queryFn: ({ signal }) =>
       customerPaymentService.detail(
         id,
+
         signal
       ),
 
     enabled:
       Boolean(scope.userId && id) &&
       scope.role === "customer",
+
+    ...(verifyLatest
+      ? {
+          staleTime: 0,
+
+          refetchOnMount:
+            "always" as const,
+
+          refetchOnWindowFocus: false,
+
+          refetchOnReconnect: false,
+
+          refetchInterval: false as const,
+
+          retry: false,
+        }
+      : {}),
   });
 }
 
@@ -72,17 +112,20 @@ export function useCustomerPayment(
 
 export function useAdminPayments(
   scope: ProtectedQueryScope,
+
   query?: AdminPaymentListQuery
 ) {
   const keys =
     QUERY_KEYS.protected.forScope(scope);
 
   return useQuery({
-    queryKey: keys.payments.list(query),
+    queryKey:
+      keys.payments.list(query),
 
     queryFn: ({ signal }) =>
       adminPaymentService.list(
         query,
+
         signal
       ),
 
@@ -92,19 +135,26 @@ export function useAdminPayments(
   });
 }
 
+// =====================================
+// Administrator Payment Detail Query
+// =====================================
+
 export function useAdminPayment(
   scope: ProtectedQueryScope,
+
   id: string
 ) {
   const keys =
     QUERY_KEYS.protected.forScope(scope);
 
   return useQuery({
-    queryKey: keys.payments.detail(id),
+    queryKey:
+      keys.payments.detail(id),
 
     queryFn: ({ signal }) =>
       adminPaymentService.detail(
         id,
+
         signal
       ),
 
