@@ -1,11 +1,17 @@
-
 import type { Metadata } from "next";
 
-import type { ReactNode } from "react";
+import {
+  Suspense,
+  type ReactNode,
+} from "react";
 
 import {
   DashboardShell,
 } from "@/components/dashboard/dashboard-shell";
+
+import {
+  DashboardLayoutSkeleton,
+} from "@/components/dashboard/dashboard-layout-skeleton";
 
 // =====================================
 // Dashboard Metadata
@@ -16,6 +22,7 @@ export const metadata: Metadata = {
 
   robots: {
     index: false,
+
     follow: false,
   },
 };
@@ -30,8 +37,12 @@ export default function CustomerDashboardLayout({
   children: ReactNode;
 }) {
   return (
-    <DashboardShell role="customer">
-      {children}
-    </DashboardShell>
+    <Suspense
+      fallback={<DashboardLayoutSkeleton />}
+    >
+      <DashboardShell role="customer">
+        {children}
+      </DashboardShell>
+    </Suspense>
   );
 }

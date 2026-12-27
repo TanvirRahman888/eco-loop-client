@@ -51,9 +51,9 @@ export function HeroSection() {
       aria-labelledby="hero-heading"
       className="
         relative isolate flex
-        min-h-[680px] items-center
+        min-h-170 items-center
         overflow-hidden bg-emerald-950
-        text-white lg:min-h-[720px]
+        text-white lg:min-h-180
       "
     >
       {/* Background Photograph */}

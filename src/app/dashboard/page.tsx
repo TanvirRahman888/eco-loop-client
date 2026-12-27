@@ -1,14 +1,11 @@
-
 import {
-  DashboardWelcome,
-} from "@/components/dashboard/dashboard-welcome";
+  CustomerDashboard,
+} from "@/components/dashboard/customer/customer-dashboard";
 
 // =====================================
 // Customer Dashboard Page
 // =====================================
 
 export default function CustomerDashboardPage() {
-  return (
-    <DashboardWelcome role="customer" />
-  );
+  return <CustomerDashboard />;
 }
