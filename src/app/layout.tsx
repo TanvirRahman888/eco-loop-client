@@ -15,6 +15,8 @@ import {
 
 import "./globals.css";
 
+import { ENV } from "@/config/env";
+
 // =====================================
 // Application Fonts
 // =====================================
@@ -36,8 +38,11 @@ const geistMono = Geist_Mono({
 // =====================================
 
 export const metadata: Metadata = {
+  metadataBase: new URL(ENV.appUrl),
+
   title: {
     default: `${BRAND.name} | ${BRAND.title}`,
+
     template: `%s | ${BRAND.name}`,
   },
 
@@ -56,8 +61,41 @@ export const metadata: Metadata = {
     "Bangladesh",
   ],
 
+  openGraph: {
+    type: "website",
+
+    siteName: BRAND.name,
+
+    locale: "en_BD",
+
+    title: `${BRAND.name} | ${BRAND.title}`,
+
+    description: BRAND.description,
+
+    images: [
+      {
+        url: "/images/home/hero-background.webp",
+
+        alt: `${BRAND.name} — ${BRAND.tagline}`,
+      },
+    ],
+  },
+
+  twitter: {
+    card: "summary_large_image",
+
+    title: `${BRAND.name} | ${BRAND.title}`,
+
+    description: BRAND.description,
+
+    images: [
+      "/images/home/hero-background.webp",
+    ],
+  },
+
   robots: {
     index: true,
+
     follow: true,
   },
 };
