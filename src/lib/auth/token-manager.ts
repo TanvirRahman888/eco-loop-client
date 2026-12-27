@@ -18,6 +18,16 @@ const TOKEN_REFRESH_BUFFER_MS =
   60_000;
 
 // =====================================
+// Token Session Identity
+// =====================================
+
+export interface TokenSessionIdentity {
+  userId: string;
+
+  sessionId: string;
+}
+
+// =====================================
 // Cached Access Token
 // =====================================
 
@@ -27,21 +37,21 @@ interface CachedAccessToken {
   expiresAt: number;
 }
 
+// =====================================
+// Authentication State
+// =====================================
+
 let cachedToken:
   | CachedAccessToken
   | null = null;
-
-// =====================================
-// Concurrent Token Request
-// =====================================
 
 let pendingTokenRequest:
   | Promise<string | null>
   | null = null;
 
-// =====================================
-// Authentication Generation
-// =====================================
+let sessionIdentity:
+  | TokenSessionIdentity
+  | null = null;
 
 let tokenGeneration = 0;
 
@@ -51,15 +61,19 @@ let tokenGeneration = 0;
 
 interface JwtPayload {
   exp?: number;
+
+  userId?: string;
+
+  sessionId?: string;
 }
 
 // =====================================
-// Decode JWT Expiration
+// Decode JWT Payload
 // =====================================
 
-function getTokenExpiration(
+function decodeTokenPayload(
   token: string
-): number {
+): JwtPayload {
   try {
     const parts = token.split(".");
 
@@ -69,9 +83,10 @@ function getTokenExpiration(
       );
     }
 
-    const encodedPayload = parts[1]
-      .replace(/-/g, "+")
-      .replace(/_/g, "/");
+    const encodedPayload =
+      parts[1]
+        .replace(/-/g, "+")
+        .replace(/_/g, "/");
 
     const paddedPayload =
       encodedPayload.padEnd(
@@ -82,24 +97,22 @@ function getTokenExpiration(
         "="
       );
 
-    const decodedPayload =
-      atob(paddedPayload);
-
-    const payload = JSON.parse(
-      decodedPayload
-    ) as JwtPayload;
+    const payload: unknown =
+      JSON.parse(
+        atob(paddedPayload)
+      );
 
     if (
-      typeof payload.exp !== "number" ||
-      !Number.isFinite(payload.exp) ||
-      payload.exp <= 0
+      typeof payload !== "object" ||
+      payload === null ||
+      Array.isArray(payload)
     ) {
       throw new Error(
-        "Invalid JWT expiration."
+        "Invalid JWT payload."
       );
     }
 
-    return payload.exp * 1000;
+    return payload as JwtPayload;
   } catch {
     throw new ApiError({
       kind: "AUTHENTICATION",
@@ -108,22 +121,6 @@ function getTokenExpiration(
         "The authentication server returned an invalid access token.",
     });
   }
-}
-
-// =====================================
-// Cached Token Validation
-// =====================================
-
-function hasValidCachedToken(): boolean {
-  if (!cachedToken) {
-    return false;
-  }
-
-  return (
-    cachedToken.expiresAt -
-      TOKEN_REFRESH_BUFFER_MS >
-    Date.now()
-  );
 }
 
 // =====================================
@@ -136,6 +133,97 @@ export function clearAccessToken(): void {
   cachedToken = null;
 
   pendingTokenRequest = null;
+
+  sessionIdentity = null;
+}
+
+// =====================================
+// Bind Token Manager To Session
+// =====================================
+
+export function bindTokenSession(
+  identity: TokenSessionIdentity
+): void {
+  if (
+    !identity.userId ||
+    !identity.sessionId
+  ) {
+    throw new ApiError({
+      kind: "AUTHENTICATION",
+
+      message:
+        "A valid authentication session is required.",
+    });
+  }
+
+  if (
+    sessionIdentity?.userId ===
+      identity.userId &&
+    sessionIdentity?.sessionId ===
+      identity.sessionId
+  ) {
+    return;
+  }
+
+  clearAccessToken();
+
+  sessionIdentity = {
+    ...identity,
+  };
+}
+
+// =====================================
+// Cached Token Validation
+// =====================================
+
+function hasValidCachedToken(): boolean {
+  return Boolean(
+    sessionIdentity &&
+      cachedToken &&
+      cachedToken.expiresAt -
+        TOKEN_REFRESH_BUFFER_MS >
+        Date.now()
+  );
+}
+
+// =====================================
+// Validate Token Identity
+// =====================================
+
+function validateToken(
+  token: string,
+
+  identity: TokenSessionIdentity
+): number {
+  const payload =
+    decodeTokenPayload(token);
+
+  if (
+    payload.userId !== identity.userId ||
+    payload.sessionId !== identity.sessionId
+  ) {
+    throw new ApiError({
+      kind: "AUTHENTICATION",
+
+      message:
+        "The access token does not match the current session.",
+    });
+  }
+
+  if (
+    typeof payload.exp !== "number" ||
+    !Number.isFinite(payload.exp) ||
+    payload.exp * 1000 <= Date.now()
+  ) {
+    throw new ApiError({
+      kind: "AUTHENTICATION",
+
+      message:
+        "The authentication server returned an expired or invalid access token.",
+    });
+  }
+
+  return payload.exp * 1000;
 }
 
 // =====================================
@@ -143,7 +231,9 @@ export function clearAccessToken(): void {
 // =====================================
 
 async function requestAccessToken(
-  generation: number
+  generation: number,
+
+  identity: TokenSessionIdentity
 ): Promise<string | null> {
   try {
     const {
@@ -151,17 +241,16 @@ async function requestAccessToken(
       error,
     } = await authClient.token();
 
-    // Prevent stale requests from restoring
-    // authentication after session changes.
-
-    if (generation !== tokenGeneration) {
+    if (
+      generation !== tokenGeneration
+    ) {
       return null;
     }
 
     if (error) {
-      if (error.status === 401) {
-        cachedToken = null;
+      cachedToken = null;
 
+      if (error.status === 401) {
         return null;
       }
 
@@ -189,16 +278,10 @@ async function requestAccessToken(
     }
 
     const expiresAt =
-      getTokenExpiration(data.token);
-
-    if (expiresAt <= Date.now()) {
-      throw new ApiError({
-        kind: "AUTHENTICATION",
-
-        message:
-          "The authentication server returned an expired access token.",
-      });
-    }
+      validateToken(
+        data.token,
+        identity
+      );
 
     cachedToken = {
       token: data.token,
@@ -208,7 +291,9 @@ async function requestAccessToken(
 
     return cachedToken.token;
   } catch (error: unknown) {
-    if (generation !== tokenGeneration) {
+    if (
+      generation !== tokenGeneration
+    ) {
       return null;
     }
 
@@ -234,27 +319,47 @@ async function requestAccessToken(
 export async function getAccessToken(
   forceRefresh = false
 ): Promise<string | null> {
+  if (!sessionIdentity) {
+    return null;
+  }
+
   if (pendingTokenRequest) {
     return pendingTokenRequest;
   }
 
   if (
     !forceRefresh &&
-    hasValidCachedToken()
+    hasValidCachedToken() &&
+    cachedToken
   ) {
-    return cachedToken!.token;
+    return cachedToken.token;
   }
 
   const generation =
     tokenGeneration;
 
+  const identity = {
+    ...sessionIdentity,
+  };
+
   const request =
-    requestAccessToken(generation);
+    requestAccessToken(
+      generation,
+      identity
+    );
 
   pendingTokenRequest = request;
 
   try {
-    return await request;
+    const token = await request;
+
+    if (
+      generation !== tokenGeneration
+    ) {
+      return null;
+    }
+
+    return token;
   } finally {
     if (
       pendingTokenRequest === request

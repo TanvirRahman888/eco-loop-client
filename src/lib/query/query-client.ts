@@ -1,11 +1,6 @@
+import { QueryClient } from "@tanstack/react-query";
 
-import {
-  QueryClient,
-} from "@tanstack/react-query";
-
-import {
-  isRetryableApiError,
-} from "@/lib/api/errors";
+import { isRetryableApiError } from "@/lib/api/errors";
 
 // =====================================
 // Query Configuration
@@ -31,30 +26,19 @@ export const QUERY_CONFIG = Object.freeze({
 // Create Query Client
 // =====================================
 
-export function createQueryClient():
-  QueryClient {
+export function createQueryClient(): QueryClient {
   return new QueryClient({
     defaultOptions: {
       queries: {
-        staleTime:
-          QUERY_CONFIG.staleTime,
+        staleTime: QUERY_CONFIG.staleTime,
 
-        gcTime:
-          QUERY_CONFIG.gcTime,
+        gcTime: QUERY_CONFIG.gcTime,
 
-        retry: (
-          failureCount,
-          error
-        ) =>
-          failureCount <
-            QUERY_CONFIG.maxQueryRetries &&
+        retry: (failureCount, error) =>
+          failureCount < QUERY_CONFIG.maxQueryRetries &&
           isRetryableApiError(error),
 
-        retryDelay: (attemptIndex) =>
-          Math.min(
-            1000 * 2 ** attemptIndex,
-            5000
-          ),
+        retryDelay: (attemptIndex) => Math.min(1000 * 2 ** attemptIndex, 5000),
 
         refetchOnWindowFocus: true,
 
@@ -68,7 +52,7 @@ export function createQueryClient():
       mutations: {
         retry: false,
 
-        networkMode: "online",
+        networkMode: "always",
       },
     },
   });
@@ -78,23 +62,19 @@ export function createQueryClient():
 // Browser Query Client
 // =====================================
 
-let browserQueryClient:
-  | QueryClient
-  | undefined;
+let browserQueryClient: QueryClient | undefined;
 
 // =====================================
 // Get Query Client
 // =====================================
 
-export function getQueryClient():
-  QueryClient {
+export function getQueryClient(): QueryClient {
   if (typeof window === "undefined") {
     return createQueryClient();
   }
 
   if (!browserQueryClient) {
-    browserQueryClient =
-      createQueryClient();
+    browserQueryClient = createQueryClient();
   }
 
   return browserQueryClient;
@@ -105,7 +85,7 @@ export function getQueryClient():
 // =====================================
 
 export async function clearProtectedQueries(
-  queryClient: QueryClient
+  queryClient: QueryClient,
 ): Promise<void> {
   await queryClient.cancelQueries({
     queryKey: ["protected"],

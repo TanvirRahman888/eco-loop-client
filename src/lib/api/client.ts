@@ -20,11 +20,19 @@ import {
   serializeQueryParams,
 } from "@/lib/api/query-params";
 
+import {
+  notifyUnauthorized,
+} from "@/lib/auth/auth-events";
+
+import {
+  API_ENDPOINTS,
+} from "@/config/api-endpoints";
+
 // =====================================
 // API Client Configuration
 // =====================================
 
-const DEFAULT_TIMEOUT_MS = 15000;
+const DEFAULT_TIMEOUT_MS = 15_000;
 
 // =====================================
 // Access Token Provider
@@ -38,12 +46,29 @@ let accessTokenProvider:
   | null = null;
 
 // =====================================
+// Protected Request Tracking
+// =====================================
+
+let authenticationGeneration = 0;
+
+const protectedRequests =
+  new Set<AbortController>();
+
+// =====================================
 // Configure Access Token Provider
 // =====================================
 
 export function setAccessTokenProvider(
   provider: AccessTokenProvider | null
 ): void {
+  authenticationGeneration++;
+
+  for (const controller of protectedRequests) {
+    controller.abort();
+  }
+
+  protectedRequests.clear();
+
   accessTokenProvider = provider;
 }
 
@@ -348,6 +373,26 @@ function withAbort<T>(
 }
 
 // =====================================
+// Authentication Generation Validation
+// =====================================
+
+function assertAuthenticationGeneration(
+  requestGeneration: number
+): void {
+  if (
+    requestGeneration !==
+    authenticationGeneration
+  ) {
+    throw new ApiError({
+      kind: "ABORTED",
+
+      message:
+        "The authentication session changed.",
+    });
+  }
+}
+
+// =====================================
 // Internal Request Options
 // =====================================
 
@@ -402,6 +447,10 @@ export async function apiRequest<
     cache = "no-store",
   } = options;
 
+  // ===================================
+  // Validate Request Timeout
+  // ===================================
+
   if (
     !Number.isSafeInteger(timeoutMs) ||
     timeoutMs <= 0 ||
@@ -413,6 +462,10 @@ export async function apiRequest<
       message: "Invalid request timeout.",
     });
   }
+
+  // ===================================
+  // Validate Request Body
+  // ===================================
 
   if (
     body !== undefined &&
@@ -429,10 +482,18 @@ export async function apiRequest<
     });
   }
 
+  // ===================================
+  // Build Request URL
+  // ===================================
+
   const url = buildApiUrl(
     endpoint,
     query
   );
+
+  // ===================================
+  // Configure Request Headers
+  // ===================================
 
   const requestHeaders =
     new Headers(headers);
@@ -446,8 +507,34 @@ export async function apiRequest<
     "Authorization"
   );
 
+  // ===================================
+  // Request Abort Controller
+  // ===================================
+
   const controller =
     new AbortController();
+
+  // ===================================
+  // Capture Authentication State
+  // ===================================
+
+  const requestGeneration =
+    authenticationGeneration;
+
+  const requestTokenProvider =
+    accessTokenProvider;
+
+  // ===================================
+  // Track Protected Requests
+  // ===================================
+
+  if (auth === "required") {
+    protectedRequests.add(controller);
+  }
+
+  // ===================================
+  // Request Cancellation
+  // ===================================
 
   let timedOut = false;
 
@@ -465,6 +552,10 @@ export async function apiRequest<
     );
   }
 
+  // ===================================
+  // Request Timeout
+  // ===================================
+
   const timeout = setTimeout(() => {
     if (!controller.signal.aborted) {
       timedOut = true;
@@ -481,7 +572,7 @@ export async function apiRequest<
     // =================================
 
     if (auth === "required") {
-      if (!accessTokenProvider) {
+      if (!requestTokenProvider) {
         throw new ApiError({
           kind: "AUTHENTICATION",
 
@@ -491,9 +582,15 @@ export async function apiRequest<
       }
 
       const token = await withAbort(
-        accessTokenProvider(),
+        requestTokenProvider(),
 
         controller.signal
+      );
+
+      controller.signal.throwIfAborted();
+
+      assertAuthenticationGeneration(
+        requestGeneration
       );
 
       if (!token) {
@@ -547,6 +644,18 @@ export async function apiRequest<
     }
 
     // =================================
+    // Pre-Request Session Validation
+    // =================================
+
+    controller.signal.throwIfAborted();
+
+    if (auth === "required") {
+      assertAuthenticationGeneration(
+        requestGeneration
+      );
+    }
+
+    // =================================
     // HTTP Request
     // =================================
 
@@ -577,15 +686,37 @@ export async function apiRequest<
       await readResponse(response);
 
     // =================================
+    // Post-Response Session Validation
+    // =================================
+
+    controller.signal.throwIfAborted();
+
+    if (auth === "required") {
+      assertAuthenticationGeneration(
+        requestGeneration
+      );
+    }
+
+    // =================================
     // HTTP Error Handling
     // =================================
 
     if (!response.ok) {
-      throw createHttpError(
-        response,
-        payload
-      );
-    }
+  if (
+    auth === "required" &&
+    response.status === 401 &&
+    endpoint !== API_ENDPOINTS.auth.me &&
+    requestGeneration ===
+      authenticationGeneration
+  ) {
+    notifyUnauthorized();
+  }
+
+  throw createHttpError(
+    response,
+    payload
+  );
+}
 
     // =================================
     // Successful Response Validation
@@ -666,7 +797,23 @@ export async function apiRequest<
         "An unexpected request error occurred.",
     });
   } finally {
+    // =================================
+    // Protected Request Cleanup
+    // =================================
+
+    protectedRequests.delete(
+      controller
+    );
+
+    // =================================
+    // Timeout Cleanup
+    // =================================
+
     clearTimeout(timeout);
+
+    // =================================
+    // Abort Listener Cleanup
+    // =================================
 
     signal?.removeEventListener(
       "abort",

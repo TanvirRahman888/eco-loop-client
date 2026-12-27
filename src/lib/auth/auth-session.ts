@@ -6,6 +6,7 @@ import {
 } from "@/lib/auth/auth-client";
 
 import {
+  bindTokenSession,
   clearAccessToken,
   getAccessToken,
 } from "@/lib/auth/token-manager";
@@ -23,10 +24,20 @@ import {
   API_ENDPOINTS,
 } from "@/config/api-endpoints";
 
+import {
+  requireActiveCurrentUser,
+} from "@/lib/auth/current-user";
+
 import type {
   CurrentUser,
   CurrentUserResponse,
 } from "@/types/auth";
+
+// =====================================
+// Authentication Session Generation
+// =====================================
+
+let sessionGeneration = 0;
 
 // =====================================
 // Initialize API Authentication
@@ -45,6 +56,8 @@ export function initializeApiAuthentication():
 
 export function resetApiAuthentication():
   void {
+  sessionGeneration++;
+
   clearAccessToken();
 
   setAccessTokenProvider(null);
@@ -57,8 +70,6 @@ export function resetApiAuthentication():
 export async function getCurrentUser(
   signal?: AbortSignal
 ): Promise<CurrentUser> {
-  initializeApiAuthentication();
-
   const response =
     await apiRequest<CurrentUserResponse>(
       API_ENDPOINTS.auth.me,
@@ -70,7 +81,9 @@ export async function getCurrentUser(
       }
     );
 
-  return response.data;
+  return requireActiveCurrentUser(
+    response.data
+  );
 }
 
 // =====================================
@@ -79,62 +92,100 @@ export async function getCurrentUser(
 
 export async function restoreAuthSession():
   Promise<CurrentUser | null> {
-  initializeApiAuthentication();
+  resetApiAuthentication();
 
-  const {
-    data,
-    error,
-  } = await authClient.getSession();
+  const generation =
+    sessionGeneration;
 
-  if (error) {
-    clearAccessToken();
+  try {
+    const {
+      data,
+      error,
+    } = await authClient.getSession();
 
-    if (error.status === 401) {
+    if (
+      generation !== sessionGeneration
+    ) {
       return null;
     }
 
-    throw new ApiError({
-      kind: "AUTHENTICATION",
+    if (error) {
+      if (error.status === 401) {
+        return null;
+      }
 
-      status: error.status,
+      throw new ApiError({
+        kind: "AUTHENTICATION",
 
-      message:
-        "Unable to restore the authentication session.",
+        status: error.status,
+
+        message:
+          "Unable to restore the authentication session.",
+      });
+    }
+
+    if (
+      !data?.session ||
+      !data.user
+    ) {
+      return null;
+    }
+
+    bindTokenSession({
+      userId: data.user.id,
+
+      sessionId: data.session.id,
     });
+
+    initializeApiAuthentication();
+
+    const token =
+      await getAccessToken();
+
+    if (
+      generation !== sessionGeneration
+    ) {
+      return null;
+    }
+
+    if (!token) {
+      resetApiAuthentication();
+
+      return null;
+    }
+
+    const user =
+      await getCurrentUser();
+
+    if (
+      generation !== sessionGeneration
+    ) {
+      return null;
+    }
+
+    if (
+      user.userId !== data.user.id
+    ) {
+      throw new ApiError({
+        kind: "AUTHENTICATION",
+
+        message:
+          "The authentication session does not match the current user.",
+      });
+    }
+
+    return user;
+  } catch (error: unknown) {
+    if (
+      generation !== sessionGeneration
+    ) {
+      return null;
+    }
+
+    resetApiAuthentication();
+
+    throw error;
   }
-
-  if (!data?.session || !data.user) {
-    clearAccessToken();
-
-    return null;
-  }
-
-  const token =
-    await getAccessToken();
-
-  if (!token) {
-    clearAccessToken();
-
-    return null;
-  }
-
-  const user =
-    await getCurrentUser();
-
-  if (
-    user.userId !== data.user.id
-  ) {
-    clearAccessToken();
-
-    throw new ApiError({
-      kind: "AUTHENTICATION",
-
-      message:
-        "The authentication session does not match the current user.",
-    });
-  }
-
-  return user;
 }
 
 // =====================================

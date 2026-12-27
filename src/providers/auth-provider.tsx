@@ -1,4 +1,3 @@
-
 "use client";
 
 import {
@@ -21,41 +20,32 @@ import {
   signOutSession,
 } from "@/lib/auth/auth-session";
 
-import {
-  clearProtectedQueries,
-} from "@/lib/query/query-client";
+import { clearProtectedQueries } from "@/lib/query/query-client";
+
+import { getApiErrorMessage } from "@/lib/api/error-message";
+
+import { isApiError } from "@/lib/api/errors";
+
+import type { AuthState, CurrentUser } from "@/types/auth";
+
+import type { ProtectedQueryScope } from "@/lib/query/query-keys";
 
 import {
-  getApiErrorMessage,
-} from "@/lib/api/error-message";
-
-import {
-  isApiError,
-} from "@/lib/api/errors";
-
-import type {
-  AuthState,
-  CurrentUser,
-} from "@/types/auth";
-
-import type {
-  ProtectedQueryScope,
-} from "@/lib/query/query-keys";
+  AUTH_EVENTS,
+} from "@/lib/auth/auth-events";
 
 // =====================================
 // Authentication Context Contract
 // =====================================
 
-export interface AuthContextValue
-  extends AuthState {
+export interface AuthContextValue extends AuthState {
   isAuthenticated: boolean;
 
   isLoading: boolean;
 
   scope: ProtectedQueryScope | null;
 
-  refreshSession: () =>
-    Promise<CurrentUser | null>;
+  refreshSession: () => Promise<CurrentUser | null>;
 
   logout: () => Promise<void>;
 }
@@ -64,10 +54,7 @@ export interface AuthContextValue
 // Authentication Context
 // =====================================
 
-export const AuthContext =
-  createContext<AuthContextValue | null>(
-    null
-  );
+export const AuthContext = createContext<AuthContextValue | null>(null);
 
 // =====================================
 // Initial Authentication State
@@ -93,13 +80,10 @@ interface AuthProviderProps {
 // Authentication Provider
 // =====================================
 
-export function AuthProvider({
-  children,
-}: AuthProviderProps) {
+export function AuthProvider({ children }: AuthProviderProps) {
   const queryClient = useQueryClient();
 
-  const [state, setState] =
-    useState<AuthState>(INITIAL_STATE);
+  const [state, setState] = useState<AuthState>(INITIAL_STATE);
 
   const session = authClient.useSession();
 
@@ -109,140 +93,155 @@ export function AuthProvider({
 
   const logoutBlocked = useRef(false);
 
-  const queue = useRef<Promise<unknown>>(
-    Promise.resolve()
-  );
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+
+  const unauthorizedRecovery = useRef(false);
 
   // ===================================
   // Restore and Verify Session
   // ===================================
 
-  const refreshSession = useCallback(
-    (): Promise<CurrentUser | null> => {
-      if (signingOut.current) {
-        return Promise.resolve(null);
-      }
+  const refreshSession = useCallback((): Promise<CurrentUser | null> => {
+    if (signingOut.current || logoutBlocked.current) {
+      return Promise.resolve(null);
+    }
 
-      const currentGeneration =
-        ++generation.current;
+    const currentGeneration = ++generation.current;
 
-      setState(INITIAL_STATE);
+    setState(INITIAL_STATE);
 
-      resetApiAuthentication();
+    resetApiAuthentication();
 
-      const operation = queue.current
-        .catch(() => undefined)
-        .then(async () => {
-          if (
-            currentGeneration !== generation.current
-          ) {
+    const operation = queue.current
+      .catch(() => undefined)
+      .then(async () => {
+        if (currentGeneration !== generation.current) {
+          return null;
+        }
+
+        await clearProtectedQueries(queryClient);
+
+        if (currentGeneration !== generation.current) {
+          return null;
+        }
+
+        try {
+          const user = await restoreAuthSession();
+
+          if (currentGeneration !== generation.current) {
+            resetApiAuthentication();
+
             return null;
           }
 
-          await clearProtectedQueries(
-            queryClient
-          );
-
-          if (
-            currentGeneration !== generation.current
-          ) {
-            return null;
-          }
-
-          try {
-            const user =
-              await restoreAuthSession();
-
-            if (
-              currentGeneration !== generation.current
-            ) {
-              resetApiAuthentication();
-
-              return null;
-            }
-
-            if (
-              !user ||
-              user.accountStatus !== "ACTIVE"
-            ) {
-              resetApiAuthentication();
-
-              setState({
-                status: "unauthenticated",
-                user: null,
-                error: null,
-              });
-
-              return null;
-            }
-
-            logoutBlocked.current = false;
+          if (!user || user.accountStatus !== "ACTIVE") {
+            resetApiAuthentication();
 
             setState({
-              status: "authenticated",
-              user,
+              status: "unauthenticated",
+              user: null,
               error: null,
             });
 
-            return user;
-          } catch (error: unknown) {
-            if (
-              currentGeneration !== generation.current
-            ) {
-              return null;
-            }
+            return null;
+          }
 
-            resetApiAuthentication();
+          logoutBlocked.current = false;
 
-            if (
-              isApiError(error) &&
-              (
-                error.status === 401 ||
-                error.status === 403
-              )
-            ) {
-              setState({
-                status: "unauthenticated",
-                user: null,
-                error: null,
-              });
+          setState({
+            status: "authenticated",
+            user,
+            error: null,
+          });
 
-              return null;
-            }
+          return user;
+        } catch (error: unknown) {
+          if (currentGeneration !== generation.current) {
+            return null;
+          }
 
+          resetApiAuthentication();
+
+          if (
+            isApiError(error) &&
+            (error.status === 401 || error.status === 403)
+          ) {
             setState({
-              status: "error",
+              status: "unauthenticated",
               user: null,
-              error: getApiErrorMessage(error),
+              error: null,
             });
 
             return null;
           }
+
+          setState({
+            status: "error",
+            user: null,
+            error:
+              "Sign-out could not be confirmed. Please retry signing out before continuing.",
+          });
+
+          return null;
+        }
+      });
+
+    queue.current = operation;
+
+    return operation;
+  }, [queryClient]);
+
+
+
+// =====================================
+// Unauthorized Session Recovery
+// =====================================
+
+useEffect(() => {
+  function handleUnauthorized() {
+    if (
+      signingOut.current ||
+      logoutBlocked.current ||
+      unauthorizedRecovery.current
+    ) {
+      return;
+    }
+
+    unauthorizedRecovery.current = true;
+
+    queueMicrotask(() => {
+      void refreshSession()
+        .finally(() => {
+          unauthorizedRecovery.current =
+            false;
         });
+    });
+  }
 
-      queue.current = operation;
-
-      return operation;
-    },
-    [queryClient]
+  window.addEventListener(
+    AUTH_EVENTS.unauthorized,
+    handleUnauthorized
   );
+
+  return () => {
+    window.removeEventListener(
+      AUTH_EVENTS.unauthorized,
+      handleUnauthorized
+    );
+  };
+}, [refreshSession]);
+
 
   // ===================================
   // Observe Better Auth Session
   // ===================================
 
-  const sessionId =
-    session.data?.session.id;
+  const sessionId = session.data?.session.id;
 
-  const sessionUserId =
-    session.data?.user.id;
+  const sessionUserId = session.data?.user.id;
 
   useEffect(() => {
-    if (
-      session.isPending ||
-      signingOut.current ||
-      logoutBlocked.current
-    ) {
+    if (session.isPending || signingOut.current || logoutBlocked.current) {
       return;
     }
 
@@ -260,79 +259,67 @@ export function AuthProvider({
     return () => {
       cancelled = true;
     };
-  }, [
-    session.isPending,
-    sessionId,
-    sessionUserId,
-    refreshSession,
-  ]);
+  }, [session.isPending, sessionId, sessionUserId, refreshSession]);
 
   // ===================================
   // Logout
   // ===================================
 
-  const logout = useCallback(
-    async (): Promise<void> => {
-      if (signingOut.current) {
-        return;
-      }
+  const logout = useCallback(async (): Promise<void> => {
+    if (signingOut.current) {
+      return;
+    }
 
-      signingOut.current = true;
+    signingOut.current = true;
 
-      logoutBlocked.current = true;
+    logoutBlocked.current = true;
 
-      ++generation.current;
+    ++generation.current;
 
-      resetApiAuthentication();
+    resetApiAuthentication();
 
-      setState(INITIAL_STATE);
+    setState(INITIAL_STATE);
 
-      const operation = queue.current
-        .catch(() => undefined)
-        .then(async () => {
-          await clearProtectedQueries(
-            queryClient
-          );
+    const operation = queue.current
+      .catch(() => undefined)
+      .then(async () => {
+        await clearProtectedQueries(queryClient);
 
-          try {
-            await signOutSession();
+        try {
+          await signOutSession();
 
-            logoutBlocked.current = false;
+          logoutBlocked.current = false;
 
-            setState({
-              status: "unauthenticated",
-              user: null,
-              error: null,
-            });
-          } catch (error: unknown) {
-            setState({
-              status: "error",
-              user: null,
-              error: getApiErrorMessage(error),
-            });
+          setState({
+            status: "unauthenticated",
+            user: null,
+            error: null,
+          });
+        } catch (error: unknown) {
+          setState({
+            status: "error",
+            user: null,
+            error: getApiErrorMessage(error),
+          });
 
-            throw error;
-          } finally {
-            resetApiAuthentication();
+          throw error;
+        } finally {
+          resetApiAuthentication();
 
-            signingOut.current = false;
-          }
-        });
+          signingOut.current = false;
+        }
+      });
 
-      queue.current = operation;
+    queue.current = operation;
 
-      await operation;
-    },
-    [queryClient]
-  );
+    await operation;
+  }, [queryClient]);
 
   // ===================================
   // Protected Query Scope
   // ===================================
 
-  const scope = useMemo<
-    ProtectedQueryScope | null
-  >(() => {
+  const scope = useMemo<ProtectedQueryScope | null>(() => {
     if (
       state.status !== "authenticated" ||
       !state.user ||
@@ -347,57 +334,32 @@ export function AuthProvider({
 
       role: state.user.role,
     };
-  }, [
-    state.status,
-    state.user,
-    session.isPending,
-    sessionUserId,
-  ]);
+  }, [state.status, state.user, session.isPending, sessionUserId]);
 
   // ===================================
   // Authentication Context Value
   // ===================================
 
-  const value = useMemo<AuthContextValue>(
-    () => {
-      const isTransitioning =
-        state.status === "authenticated" &&
-        !scope;
+  const value = useMemo<AuthContextValue>(() => {
+    const isTransitioning = state.status === "authenticated" && !scope;
 
-      const visibleState: AuthState =
-        isTransitioning
-          ? INITIAL_STATE
-          : state;
+    const visibleState: AuthState = isTransitioning ? INITIAL_STATE : state;
 
-      return {
-        ...visibleState,
+    return {
+      ...visibleState,
 
-        isAuthenticated:
-          visibleState.status ===
-            "authenticated" &&
-          scope !== null,
+      isAuthenticated:
+        visibleState.status === "authenticated" && scope !== null,
 
-        isLoading:
-          visibleState.status === "loading",
+      isLoading: visibleState.status === "loading",
 
-        scope,
-
-        refreshSession,
-
-        logout,
-      };
-    },
-    [
-      state,
       scope,
-      refreshSession,
-      logout,
-    ]
-  );
 
-  return (
-    <AuthContext.Provider value={value}>
-      {children}
-    </AuthContext.Provider>
-  );
+      refreshSession,
+
+      logout,
+    };
+  }, [state, scope, refreshSession, logout]);
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
