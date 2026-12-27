@@ -1,13 +1,9 @@
 
 "use client";
 
-import type {
-  ReactNode,
-} from "react";
+import type { ReactNode } from "react";
 
-import {
-  MotionConfig,
-} from "motion/react";
+import { MotionConfig } from "motion/react";
 
 import {
   ThemeProvider,
@@ -16,6 +12,10 @@ import {
 import {
   QueryProvider,
 } from "@/providers/query-provider";
+
+import {
+  AuthProvider,
+} from "@/providers/auth-provider";
 
 import {
   TooltipProvider,
@@ -43,17 +43,15 @@ export function AppProviders({
   return (
     <ThemeProvider>
       <QueryProvider>
-        <MotionConfig
-          reducedMotion="user"
-        >
-          <TooltipProvider
-            delayDuration={300}
-          >
-            {children}
+        <AuthProvider>
+          <MotionConfig reducedMotion="user">
+            <TooltipProvider delayDuration={300}>
+              {children}
 
-            <AppToaster />
-          </TooltipProvider>
-        </MotionConfig>
+              <AppToaster />
+            </TooltipProvider>
+          </MotionConfig>
+        </AuthProvider>
       </QueryProvider>
     </ThemeProvider>
   );
