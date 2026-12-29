@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState } from "react";
@@ -6,6 +5,10 @@ import { useState } from "react";
 import Image from "next/image";
 
 import { Recycle } from "lucide-react";
+
+import { Skeleton } from "@/components/ui/skeleton";
+
+import { cn } from "@/lib/utils";
 
 // =====================================
 // Waste Category Image Properties
@@ -22,11 +25,12 @@ interface WasteCategoryImageProps {
 // =====================================
 
 function getSafeImageUrl(
-  source?: string
+  source?: string,
 ): string | null {
   if (
     typeof source !== "string" ||
-    !source.trim()
+    !source.trim() ||
+    source.length > 2048
   ) {
     return null;
   }
@@ -49,6 +53,131 @@ function getSafeImageUrl(
 }
 
 // =====================================
+// Image Fallback
+// =====================================
+
+function WasteCategoryImageFallback({
+  name,
+}: {
+  name: string;
+}) {
+  return (
+    <div
+      className="
+        absolute inset-0 flex
+        flex-col items-center
+        justify-center gap-3
+        bg-linear-to-br
+        from-emerald-100
+        to-emerald-200
+        dark:from-emerald-950
+        dark:to-emerald-900
+      "
+    >
+      <Recycle
+        className="
+          size-16 text-emerald-600/70
+          dark:text-emerald-300/70
+        "
+        aria-hidden="true"
+      />
+
+      <span
+        className="
+          max-w-full px-4 text-center
+          text-sm font-medium
+          text-emerald-800
+          dark:text-emerald-200
+        "
+      >
+        {name}
+      </span>
+    </div>
+  );
+}
+
+// =====================================
+// Remote Image Loading Properties
+// =====================================
+
+interface RemoteCategoryImageProps {
+  imageUrl: string;
+
+  name: string;
+}
+
+// =====================================
+// Remote Waste Category Image
+// =====================================
+
+function RemoteCategoryImage({
+  imageUrl,
+  name,
+}: RemoteCategoryImageProps) {
+  const [status, setStatus] = useState<
+    "loading" | "loaded" | "failed"
+  >("loading");
+
+  if (status === "failed") {
+    return (
+      <WasteCategoryImageFallback
+        name={name}
+      />
+    );
+  }
+
+  return (
+    <>
+      {/* Image Loading Placeholder */}
+
+      {status === "loading" && (
+        <Skeleton
+          className="
+            pointer-events-none absolute
+            inset-0 size-full rounded-none
+            bg-emerald-200/60
+            dark:bg-emerald-900/60
+          "
+        />
+      )}
+
+      {/* Remote Category Image */}
+
+      <Image
+        src={imageUrl}
+        alt={`${name} waste category`}
+        fill
+        unoptimized
+        loading="lazy"
+        referrerPolicy="no-referrer"
+        sizes="
+          (max-width: 640px) 100vw,
+          (max-width: 1024px) 50vw,
+          33vw
+        "
+        onLoad={() => {
+          setStatus("loaded");
+        }}
+        onError={() => {
+          setStatus("failed");
+        }}
+        className={cn(
+          "object-cover",
+
+          "motion-safe:transition-all",
+          "motion-safe:duration-500",
+          "motion-safe:group-hover:scale-105",
+
+          status === "loaded"
+            ? "opacity-100"
+            : "opacity-0",
+        )}
+      />
+    </>
+  );
+}
+
+// =====================================
 // Waste Category Image
 // =====================================
 
@@ -56,15 +185,7 @@ export function WasteCategoryImage({
   src,
   name,
 }: WasteCategoryImageProps) {
-  const [failedSource, setFailedSource] =
-    useState<string | null>(null);
-
-  const imageUrl =
-    getSafeImageUrl(src);
-
-  const showImage =
-    imageUrl !== null &&
-    failedSource !== imageUrl;
+  const imageUrl = getSafeImageUrl(src);
 
   return (
     <div
@@ -75,58 +196,16 @@ export function WasteCategoryImage({
         dark:bg-emerald-950
       "
     >
-      {showImage ? (
-        <Image
-          src={imageUrl}
-          alt={`${name} waste category`}
-          fill
-          unoptimized
-          sizes="
-            (max-width: 640px) 100vw,
-            (max-width: 1024px) 50vw,
-            33vw
-          "
-          onError={() =>
-            setFailedSource(imageUrl)
-          }
-          className="
-            object-cover transition-transform
-            duration-500
-            motion-safe:group-hover:scale-105
-          "
+      {imageUrl ? (
+        <RemoteCategoryImage
+          key={imageUrl}
+          imageUrl={imageUrl}
+          name={name}
         />
       ) : (
-        <div
-          className="
-            absolute inset-0 flex
-            flex-col items-center
-            justify-center gap-3
-            bg-linear-to-br
-            from-emerald-100
-            to-emerald-200
-            dark:from-emerald-950
-            dark:to-emerald-900
-          "
-        >
-          <Recycle
-            className="
-              size-16 text-emerald-600/70
-              dark:text-emerald-300/70
-            "
-            aria-hidden="true"
-          />
-
-          <span
-            className="
-              max-w-full px-4 text-center
-              text-sm font-medium
-              text-emerald-800
-              dark:text-emerald-200
-            "
-          >
-            {name}
-          </span>
-        </div>
+        <WasteCategoryImageFallback
+          name={name}
+        />
       )}
     </div>
   );

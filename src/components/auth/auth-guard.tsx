@@ -15,7 +15,6 @@ import {
 } from "next/navigation";
 
 import {
-  LoaderCircle,
   LogIn,
   LogOut,
   LayoutDashboard,
@@ -38,6 +37,10 @@ import {
 } from "@/config/routes";
 
 import type { UserRole } from "@/types/status";
+
+import {
+  AppLoadingScreen,
+} from "@/components/shared/app-loading-screen";
 
 // =====================================
 // Guard Properties
@@ -270,42 +273,24 @@ export function AuthGuard({
     );
   }
 
-  // ===================================
-  // Loading State
-  // ===================================
 
-  if (
-    status !== "authenticated" ||
-    !scope ||
-    !hasAllowedRole
-  ) {
-    return (
-      <main
-        id="main-content"
-        className="
-          flex min-h-svh flex-col
-          items-center justify-center
-          gap-3 bg-background px-6
-        "
-        aria-busy="true"
-      >
-        <LoaderCircle
-          className="
-            size-8 text-primary
-            motion-safe:animate-spin
-          "
-          aria-hidden="true"
-        />
+// ===================================
+// Loading State
+// ===================================
 
-        <p
-          role="status"
-          className="text-sm text-muted-foreground"
-        >
-          Verifying your session...
-        </p>
-      </main>
-    );
-  }
+if (
+  status !== "authenticated" ||
+  !scope ||
+  !hasAllowedRole
+) {
+  return (
+    <AppLoadingScreen
+      title="Verifying your session..."
+      description="Secure EcoLoop account access"
+    />
+  );
+}
+
 
   // ===================================
   // Authorized Content

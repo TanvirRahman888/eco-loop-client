@@ -2,18 +2,13 @@
 
 import { useState } from "react";
 
-import Image from "next/image";
+import { RemotePhotograph } from "@/components/shared/remote-photograph";
 
-import {
-  ImageOff,
-  ExternalLink,
-} from "lucide-react";
+import { ImageOff, ExternalLink } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 
-import {
-  collectionImageUrlSchema,
-} from "@/lib/validations/collection-request.validation";
+import { collectionImageUrlSchema } from "@/lib/validations/collection-request.validation";
 
 // =====================================
 // Request Image Preview Properties
@@ -36,35 +31,27 @@ export function RequestImagePreview({
   alt,
   emptyMessage = "No photograph provided",
 }: RequestImagePreviewProps) {
-  const [failedUrl, setFailedUrl] =
-    useState("");
+  const [failedUrl, setFailedUrl] = useState("");
 
   const url = src?.trim() ?? "";
 
   const validUrl =
-    url !== "" &&
-    collectionImageUrlSchema.safeParse(
-      url
-    ).success;
+    url !== "" && collectionImageUrlSchema.safeParse(url).success;
 
-  const canDisplay =
-    validUrl && failedUrl !== url;
+  const canDisplay = validUrl && failedUrl !== url;
 
   return (
     <div className="space-y-3">
       <div className="relative aspect-video overflow-hidden rounded-xl border bg-muted/40">
         {canDisplay ? (
-          <Image
+          <RemotePhotograph
+            key={url}
             src={url}
             alt={alt}
-            fill
-            unoptimized
             sizes="(max-width: 768px) 100vw, 400px"
-            referrerPolicy="no-referrer"
-            className="object-contain"
-            onError={() =>
-              setFailedUrl(url)
-            }
+            onError={() => {
+              setFailedUrl(url);
+            }}
           />
         ) : (
           <div className="flex h-full flex-col items-center justify-center gap-3 p-4 text-center">
@@ -74,32 +61,17 @@ export function RequestImagePreview({
             />
 
             <p className="text-xs text-muted-foreground">
-              {validUrl
-                ? "Unable to load photograph"
-                : emptyMessage}
+              {validUrl ? "Unable to load photograph" : emptyMessage}
             </p>
           </div>
         )}
       </div>
 
       {canDisplay && (
-        <Button
-          asChild
-          variant="outline"
-          size="sm"
-          className="w-full"
-        >
-          <a
-            href={url}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
+        <Button asChild variant="outline" size="sm" className="w-full">
+          <a href={url} target="_blank" rel="noopener noreferrer">
             View Full Photograph
-
-            <ExternalLink
-              className="size-3.5"
-              aria-hidden="true"
-            />
+            <ExternalLink className="size-3.5" aria-hidden="true" />
           </a>
         </Button>
       )}

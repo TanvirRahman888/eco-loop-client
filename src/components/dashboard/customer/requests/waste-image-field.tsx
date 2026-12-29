@@ -2,25 +2,17 @@
 
 import { useState } from "react";
 
-import Image from "next/image";
+import { RemotePhotograph } from "@/components/shared/remote-photograph";
 
-import {
-  ImagePlus,
-  ImageOff,
-  X,
-} from "lucide-react";
+import { ImagePlus, ImageOff, X } from "lucide-react";
 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 
-import {
-  COLLECTION_LIMITS,
-} from "@/lib/collection/collection-constants";
+import { COLLECTION_LIMITS } from "@/lib/collection/collection-constants";
 
-import {
-  collectionImageUrlSchema,
-} from "@/lib/validations/collection-request.validation";
+import { collectionImageUrlSchema } from "@/lib/validations/collection-request.validation";
 
 // =====================================
 // Waste Image Field Props
@@ -35,9 +27,7 @@ interface WasteImageFieldProps {
 
   disabled?: boolean;
 
-  onChange: (
-    value: string
-  ) => void;
+  onChange: (value: string) => void;
 }
 
 // =====================================
@@ -51,31 +41,18 @@ export function WasteImageField({
   disabled = false,
   onChange,
 }: WasteImageFieldProps) {
-  const [
-    previewUrl,
-    setPreviewUrl,
-  ] = useState("");
+  const [previewUrl, setPreviewUrl] = useState("");
 
-  const [
-    failedUrl,
-    setFailedUrl,
-  ] = useState("");
+  const [failedUrl, setFailedUrl] = useState("");
 
   const validUrl =
-    value.trim() !== "" &&
-    collectionImageUrlSchema.safeParse(
-      value
-    ).success;
+    value.trim() !== "" && collectionImageUrlSchema.safeParse(value).success;
 
-  const showPreview =
-    previewUrl !== "" &&
-    previewUrl === value.trim();
+  const showPreview = previewUrl !== "" && previewUrl === value.trim();
 
   return (
     <div className="space-y-3">
-      <Label htmlFor={id}>
-        Waste photograph (optional)
-      </Label>
+      <Label htmlFor={id}>Waste photograph (optional)</Label>
 
       <div className="flex flex-wrap gap-2">
         <Input
@@ -83,9 +60,7 @@ export function WasteImageField({
           type="url"
           value={value}
           disabled={disabled}
-          maxLength={
-            COLLECTION_LIMITS.maxImageUrlLength
-          }
+          maxLength={COLLECTION_LIMITS.maxImageUrlLength}
           placeholder="https://..."
           aria-invalid={Boolean(error)}
           aria-describedby={`${id}-help`}
@@ -94,9 +69,7 @@ export function WasteImageField({
 
             setFailedUrl("");
 
-            onChange(
-              event.target.value
-            );
+            onChange(event.target.value);
           }}
           className="min-w-0 flex-1"
         />
@@ -104,15 +77,11 @@ export function WasteImageField({
         <Button
           type="button"
           variant="outline"
-          disabled={
-            disabled || !validUrl
-          }
+          disabled={disabled || !validUrl}
           onClick={() => {
             setFailedUrl("");
 
-            setPreviewUrl(
-              value.trim()
-            );
+            setPreviewUrl(value.trim());
           }}
         >
           Preview
@@ -141,9 +110,7 @@ export function WasteImageField({
       <p
         id={`${id}-help`}
         className={
-          error
-            ? "text-xs text-destructive"
-            : "text-xs text-muted-foreground"
+          error ? "text-xs text-destructive" : "text-xs text-muted-foreground"
         }
       >
         {error ||
@@ -157,24 +124,18 @@ export function WasteImageField({
               <ImageOff className="size-8 text-muted-foreground" />
 
               <p className="text-sm text-muted-foreground">
-                Unable to load this image.
-                Check the URL.
+                Unable to load this image. Check the URL.
               </p>
             </div>
           ) : (
-            <Image
+            <RemotePhotograph
+              key={previewUrl}
               src={previewUrl}
               alt="Selected waste photograph"
-              fill
-              unoptimized
               sizes="600px"
-              referrerPolicy="no-referrer"
-              className="object-contain"
-              onError={() =>
-                setFailedUrl(
-                  previewUrl
-                )
-              }
+              onError={() => {
+                setFailedUrl(previewUrl);
+              }}
             />
           )}
         </div>
