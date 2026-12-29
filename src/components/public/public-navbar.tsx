@@ -1,4 +1,3 @@
-
 "use client";
 
 import Link from "next/link";
@@ -7,17 +6,11 @@ import { usePathname } from "next/navigation";
 
 import { Leaf } from "lucide-react";
 
-import {
-  ThemeSwitcher,
-} from "@/components/shared/theme-switcher";
+import { ThemeSwitcher } from "@/components/shared/theme-switcher";
 
-import {
-  PublicMobileNav,
-} from "@/components/public/public-mobile-nav";
+import { PublicMobileNav } from "@/components/public/public-mobile-nav";
 
-import {
-  PublicAuthActions,
-} from "@/components/public/public-auth-actions";
+import { PublicAuthActions } from "@/components/public/public-auth-actions";
 
 import {
   PUBLIC_NAVIGATION,
@@ -74,10 +67,7 @@ export function PublicNavbar() {
               shadow-sm
             "
           >
-            <Leaf
-              className="size-5"
-              aria-hidden="true"
-            />
+            <Leaf className="size-5" aria-hidden="true" />
           </span>
 
           <div>
@@ -106,31 +96,23 @@ export function PublicNavbar() {
           "
         >
           {PUBLIC_NAVIGATION.map((item) => {
-            const active =
-              isPublicNavigationActive(
-                pathname,
-                item
-              );
+            const active = isPublicNavigationActive(pathname, item);
 
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                aria-current={
-                  active
-                    ? "page"
-                    : undefined
-                }
+                aria-current={active ? "page" : undefined}
                 className={cn(
-                  "whitespace-nowrap rounded-lg",
+                  "whitespace-nowrap",
                   "px-3 py-2 text-sm font-medium",
-                  "transition-colors",
+                  "transition-colors duration-200",
                   "focus-visible:outline-2",
                   "focus-visible:outline-ring",
 
                   active
-                    ? "bg-primary/10 text-primary"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                    ? "text-primary font-semibold"
+                    : "text-muted-foreground hover:text-primary",
                 )}
               >
                 {item.title}
