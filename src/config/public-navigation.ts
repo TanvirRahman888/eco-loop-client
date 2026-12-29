@@ -21,29 +21,27 @@ export const PUBLIC_NAVIGATION:
   readonly PublicNavigationItem[] = [
     {
       title: "Home",
-
       href: ROUTES.public.home,
-
       exact: true,
     },
     {
+      title: "About",
+      href: ROUTES.public.about,
+    },
+    {
+      title: "Services",
+      href: ROUTES.public.services,
+    },
+    {
       title: "Waste Categories",
-
       href: ROUTES.public.wasteCategories,
     },
     {
       title: "Service Areas",
-
       href: ROUTES.public.serviceAreas,
     },
     {
-      title: "About",
-
-      href: ROUTES.public.about,
-    },
-    {
       title: "Contact",
-
       href: ROUTES.public.contact,
     },
   ];
@@ -55,7 +53,7 @@ export const PUBLIC_NAVIGATION:
 export function isPublicNavigationActive(
   pathname: string,
 
-  item: PublicNavigationItem
+  item: PublicNavigationItem,
 ): boolean {
   if (item.exact) {
     return pathname === item.href;

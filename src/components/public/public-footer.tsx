@@ -15,6 +15,7 @@ import { ROUTES } from "@/config/routes";
 // Footer Navigation
 // =====================================
 
+
 const FOOTER_GROUPS = [
   {
     title: "Explore",
@@ -24,6 +25,11 @@ const FOOTER_GROUPS = [
         title: "Home",
 
         href: ROUTES.public.home,
+      },
+      {
+        title: "Services",
+
+        href: ROUTES.public.services,
       },
       {
         title: "Waste Categories",
@@ -70,6 +76,7 @@ const FOOTER_GROUPS = [
     ],
   },
 ] as const;
+
 
 // =====================================
 // Public Website Footer

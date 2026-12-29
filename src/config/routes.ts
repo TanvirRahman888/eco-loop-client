@@ -1,4 +1,3 @@
-
 import type { UserRole } from "@/types/status";
 
 // =====================================
@@ -9,6 +8,8 @@ const PUBLIC_ROUTES = Object.freeze({
   home: "/",
 
   about: "/about",
+
+  services: "/services",
 
   contact: "/contact",
 

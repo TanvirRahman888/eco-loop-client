@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState } from "react";
@@ -7,11 +6,7 @@ import Link from "next/link";
 
 import { usePathname } from "next/navigation";
 
-import {
-  Leaf,
-  Menu,
-  ArrowRight,
-} from "lucide-react";
+import { Leaf, Menu, ArrowRight } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 
@@ -24,9 +19,7 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 
-import {
-  PublicAuthActions,
-} from "@/components/public/public-auth-actions";
+import { PublicAuthActions } from "@/components/public/public-auth-actions";
 
 import {
   PUBLIC_NAVIGATION,
@@ -46,18 +39,14 @@ import { cn } from "@/lib/utils";
 export function PublicMobileNav() {
   const pathname = usePathname();
 
-  const [open, setOpen] =
-    useState(false);
+  const [open, setOpen] = useState(false);
 
   function closeNavigation() {
     setOpen(false);
   }
 
   return (
-    <Sheet
-      open={open}
-      onOpenChange={setOpen}
-    >
+    <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
         <Button
           type="button"
@@ -66,10 +55,7 @@ export function PublicMobileNav() {
           className="rounded-xl xl:hidden"
           aria-label="Open website navigation"
         >
-          <Menu
-            className="size-5"
-            aria-hidden="true"
-          />
+          <Menu className="size-5" aria-hidden="true" />
         </Button>
       </SheetTrigger>
 
@@ -91,10 +77,7 @@ export function PublicMobileNav() {
                 bg-primary text-primary-foreground
               "
             >
-              <Leaf
-                className="size-5"
-                aria-hidden="true"
-              />
+              <Leaf className="size-5" aria-hidden="true" />
             </span>
 
             {BRAND.name}
@@ -115,22 +98,14 @@ export function PublicMobileNav() {
           "
         >
           {PUBLIC_NAVIGATION.map((item) => {
-            const active =
-              isPublicNavigationActive(
-                pathname,
-                item
-              );
+            const active = isPublicNavigationActive(pathname, item);
 
             return (
               <Link
                 key={item.href}
                 href={item.href}
                 onClick={closeNavigation}
-                aria-current={
-                  active
-                    ? "page"
-                    : undefined
-                }
+                aria-current={active ? "page" : undefined}
                 className={cn(
                   "flex items-center justify-between",
                   "rounded-xl px-4 py-3",
@@ -140,16 +115,13 @@ export function PublicMobileNav() {
                   "focus-visible:outline-ring",
 
                   active
-                    ? "bg-primary/10 text-primary"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                    ? "text-primary"
+                    : "text-muted-foreground hover:text-primary",
                 )}
               >
                 {item.title}
 
-                <ArrowRight
-                  className="size-4"
-                  aria-hidden="true"
-                />
+                <ArrowRight className="size-4" aria-hidden="true" />
               </Link>
             );
           })}
@@ -158,10 +130,7 @@ export function PublicMobileNav() {
         {/* Authentication Actions */}
 
         <div className="space-y-4 border-t p-5">
-          <PublicAuthActions
-            mobile
-            onNavigate={closeNavigation}
-          />
+          <PublicAuthActions mobile onNavigate={closeNavigation} />
 
           <Link
             href={ROUTES.public.home}
