@@ -19,6 +19,10 @@ import { useAuth } from "@/hooks/use-auth";
 
 import type { UserRole } from "@/types/status";
 
+import {
+  AIChatbot,
+} from "@/components/dashboard/ai/ai-chatbot";
+
 // =====================================
 // Dashboard Shell Properties
 // =====================================
@@ -89,6 +93,10 @@ function DashboardContent({
           EcoLoop — Together for a cleaner tomorrow.
         </footer>
       </div>
+
+      {role === "customer" && (
+        <AIChatbot key={scope.userId} />
+      )}
     </div>
   );
 }

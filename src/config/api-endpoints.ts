@@ -428,13 +428,19 @@ const ADMIN_OPERATOR_ENDPOINTS =
 // Customer Endpoints
 // =====================================
 
+
 const CUSTOMER_ENDPOINTS = Object.freeze({
   dashboard: "/customer/dashboard",
 
   requests: CUSTOMER_REQUEST_ENDPOINTS,
 
   payments: CUSTOMER_PAYMENT_ENDPOINTS,
+
+  ai: Object.freeze({
+    chat: "/customer/ai/chat",
+  }),
 } as const);
+
 
 // =====================================
 // Operator Endpoints
