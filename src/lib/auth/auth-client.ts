@@ -1,14 +1,8 @@
-
 "use client";
 
-import {
-  createAuthClient,
-} from "better-auth/react";
+import { createAuthClient } from "better-auth/react";
 
-import {
-  jwtClient,
-  inferAdditionalFields,
-} from "better-auth/client/plugins";
+import { jwtClient, inferAdditionalFields } from "better-auth/client/plugins";
 
 import { ENV } from "@/config/env";
 
@@ -42,7 +36,7 @@ export const authClient = createAuthClient({
           input: false,
         },
 
-        phoneNumber: {
+        phone: {
           type: "string",
           required: false,
           input: true,
@@ -56,20 +50,12 @@ export const authClient = createAuthClient({
 // Better Auth Client Methods
 // =====================================
 
-export const {
-  signIn,
-  signUp,
-  signOut,
-  useSession,
-  getSession,
-} = authClient;
+export const { signIn, signUp, signOut, useSession, getSession } = authClient;
 
 // =====================================
 // Better Auth Session Types
 // =====================================
 
-export type AuthSession =
-  typeof authClient.$Infer.Session;
+export type AuthSession = typeof authClient.$Infer.Session;
 
-export type AuthSessionUser =
-  AuthSession["user"];
+export type AuthSessionUser = AuthSession["user"];

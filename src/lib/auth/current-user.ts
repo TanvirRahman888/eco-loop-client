@@ -9,6 +9,7 @@ import type { CurrentUser } from "@/types/auth";
 // Current User Runtime Schema
 // =====================================
 
+
 export const currentUserSchema = z.object({
   userId: z
     .string()
@@ -24,6 +25,16 @@ export const currentUserSchema = z.object({
     .string()
     .email(),
 
+  image: z
+    .string()
+    .nullable()
+    .optional(),
+
+  phone: z
+    .string()
+    .nullable()
+    .optional(),
+
   role: z.enum([
     "customer",
     "operator",
@@ -35,6 +46,7 @@ export const currentUserSchema = z.object({
     "INACTIVE",
   ]),
 });
+
 
 // =====================================
 // Validate Current User

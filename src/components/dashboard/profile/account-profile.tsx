@@ -1,9 +1,6 @@
 "use client";
 
-import {
-  useRef,
-  useState,
-} from "react";
+import { useRef, useState } from "react";
 
 import { CircleAlert } from "lucide-react";
 
@@ -11,51 +8,28 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 
-import {
-  ErrorState,
-} from "@/components/shared/error-state";
+import { ErrorState } from "@/components/shared/error-state";
 
-import {
-  ProfileHeader,
-} from "@/components/dashboard/profile/profile-header";
+import { ProfileHeader } from "@/components/dashboard/profile/profile-header";
 
-import {
-  ProfileSkeleton,
-} from "@/components/dashboard/profile/profile-skeleton";
+import { ProfileSkeleton } from "@/components/dashboard/profile/profile-skeleton";
 
-import {
-  ProfilePersonalInformation,
-} from "@/components/dashboard/profile/profile-personal-information";
+import { ProfilePersonalInformation } from "@/components/dashboard/profile/profile-personal-information";
 
-import {
-  ProfileAccountInformation,
-} from "@/components/dashboard/profile/profile-account-information";
+import { ProfileAccountInformation } from "@/components/dashboard/profile/profile-account-information";
 
-import {
-  ProfilePasswordForm,
-} from "@/components/dashboard/profile/profile-password-form";
+import { ProfilePasswordForm } from "@/components/dashboard/profile/profile-password-form";
 
-import {
-  ProfileSecurity,
-} from "@/components/dashboard/profile/profile-security";
+import { ProfileSecurity } from "@/components/dashboard/profile/profile-security";
 
-import {
-  authClient,
-} from "@/lib/auth/auth-client";
+import { authClient } from "@/lib/auth/auth-client";
 
 import { useAuth } from "@/hooks/use-auth";
 
-import {
-  formatDate,
-} from "@/lib/formatters";
+import { formatDate } from "@/lib/formatters";
 
-import {
-  collectionImageUrlSchema,
-} from "@/lib/validations/collection-request.validation";
-
-import type {
-  UserRole,
-} from "@/types/status";
+import { profileImageSchema } from "@/lib/validations/profile.validation";
+import type { UserRole } from "@/types/status";
 
 // =====================================
 // Account Profile Properties
@@ -69,9 +43,7 @@ interface AccountProfileProps {
 // Shared Account Profile
 // =====================================
 
-export function AccountProfile({
-  role,
-}: AccountProfileProps) {
+export function AccountProfile({ role }: AccountProfileProps) {
   const {
     user,
 
@@ -84,35 +56,23 @@ export function AccountProfile({
     refreshSession,
   } = useAuth();
 
-  const sessionQuery =
-    authClient.useSession();
+  const sessionQuery = authClient.useSession();
 
-  const [isRefreshing, setIsRefreshing] =
-    useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
 
-  const refreshLock =
-    useRef(false);
+  const refreshLock = useRef(false);
 
   // ===================================
   // Refresh Account Information
   // ===================================
 
-  async function refreshProfile():
-    Promise<void> {
-    const expectedUserId =
-      user?.userId;
+  async function refreshProfile(): Promise<void> {
+    const expectedUserId = user?.userId;
 
-    const refreshedUser =
-      await refreshSession();
+    const refreshedUser = await refreshSession();
 
-    if (
-      !refreshedUser ||
-      refreshedUser.userId !==
-        expectedUserId
-    ) {
-      throw new Error(
-        "Unable to refresh account information."
-      );
+    if (!refreshedUser || refreshedUser.userId !== expectedUserId) {
+      throw new Error("Unable to refresh account information.");
     }
   }
 
@@ -132,13 +92,9 @@ export function AccountProfile({
     try {
       await refreshProfile();
 
-      toast.success(
-        "Profile refreshed successfully."
-      );
+      toast.success("Profile refreshed successfully.");
     } catch {
-      toast.error(
-        "Unable to refresh your profile."
-      );
+      toast.error("Unable to refresh your profile.");
     } finally {
       refreshLock.current = false;
 
@@ -150,10 +106,7 @@ export function AccountProfile({
   // Authentication Loading
   // ===================================
 
-  if (
-    isLoading ||
-    sessionQuery.isPending
-  ) {
+  if (isLoading || sessionQuery.isPending) {
     return <ProfileSkeleton />;
   }
 
@@ -182,36 +135,28 @@ export function AccountProfile({
   // ===================================
 
   const sessionUser =
-    !sessionQuery.error &&
-    sessionQuery.data?.user.id ===
-      user.userId
+    !sessionQuery.error && sessionQuery.data?.user.id === user.userId
       ? sessionQuery.data.user
       : null;
 
-  // ===================================
-  // Optional Profile Information
-  // ===================================
+  // Prefer the verified application user.
+  // Fall back to Better Auth only when the
+  // application API has not supplied a field.
 
   const rawImageUrl =
-    sessionUser?.image?.trim() ?? "";
+    (user.image !== undefined ? user.image : sessionUser?.image)?.trim() ?? "";
 
   const imageUrl =
-    rawImageUrl &&
-    collectionImageUrlSchema.safeParse(
-      rawImageUrl
-    ).success
+    rawImageUrl && profileImageSchema.safeParse(rawImageUrl).success
       ? rawImageUrl
       : undefined;
 
   const phoneNumber =
-    sessionUser?.phoneNumber;
+    user.phone !== undefined ? (user.phone ?? "") : (sessionUser?.phone ?? "");
 
-  const createdAt =
-    sessionUser?.createdAt
-      ? formatDate(
-          sessionUser.createdAt
-        )
-      : undefined;
+  const createdAt = sessionUser?.createdAt
+    ? formatDate(sessionUser.createdAt)
+    : undefined;
 
   // ===================================
   // Account Profile Interface
@@ -245,13 +190,11 @@ export function AccountProfile({
 
             <div className="space-y-1">
               <p className="text-sm font-medium">
-                Additional account information
-                is unavailable
+                Additional account information is unavailable
               </p>
 
               <p className="text-xs text-muted-foreground">
-                Refresh your session before
-                changing account information.
+                Refresh your session before changing account information.
               </p>
             </div>
           </div>
@@ -273,16 +216,21 @@ export function AccountProfile({
       {/* Profile Content */}
 
       <div className="grid min-w-0 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
-
         {/* Editable Account Information */}
 
         <div className="min-w-0 space-y-6">
           {sessionUser && (
             <>
               <ProfilePersonalInformation
-                key={`${user.userId}:${user.name}`}
+                key={JSON.stringify([
+                  user.userId,
+                  user.name,
+                  phoneNumber,
+                  imageUrl ?? "",
+                ])}
                 user={user}
                 phoneNumber={phoneNumber}
+                imageUrl={imageUrl ?? ""}
                 onUpdated={refreshProfile}
               />
 
@@ -306,15 +254,12 @@ export function AccountProfile({
         <div className="min-w-0 space-y-6">
           <ProfileAccountInformation
             user={user}
-            emailVerified={
-              sessionUser?.emailVerified
-            }
+            emailVerified={sessionUser?.emailVerified}
             createdAt={createdAt}
           />
 
           <ProfileSecurity />
         </div>
-
       </div>
     </div>
   );

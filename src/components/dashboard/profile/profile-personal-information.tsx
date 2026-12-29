@@ -1,3 +1,4 @@
+
 "use client";
 
 import {
@@ -13,6 +14,10 @@ import {
   Save,
   LoaderCircle,
   RotateCcw,
+  Phone,
+  Link2,
+  Camera,
+  Trash2,
 } from "lucide-react";
 
 import { toast } from "sonner";
@@ -20,6 +25,10 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+
+import {
+  UserAvatar,
+} from "@/components/shared/user-avatar";
 
 import {
   ProfileSection,
@@ -30,7 +39,8 @@ import {
 } from "@/lib/auth/auth-client";
 
 import {
-  updateProfileNameSchema,
+  updateProfileSchema,
+  profileImageSchema,
 } from "@/lib/validations/profile.validation";
 
 import type {
@@ -46,6 +56,8 @@ interface ProfilePersonalInformationProps {
 
   phoneNumber?: string | null;
 
+  imageUrl?: string | null;
+
   address?: string | null;
 
   onUpdated: () => Promise<void>;
@@ -58,11 +70,24 @@ interface ProfilePersonalInformationProps {
 export function ProfilePersonalInformation({
   user,
   phoneNumber,
+  imageUrl,
   address,
   onUpdated,
 }: ProfilePersonalInformationProps) {
+  const initialPhone =
+    phoneNumber ?? user.phone ?? "";
+
+  const initialImage =
+    imageUrl ?? user.image ?? "";
+
   const [name, setName] =
     useState(user.name);
+
+  const [phone, setPhone] =
+    useState(initialPhone);
+
+  const [image, setImage] =
+    useState(initialImage);
 
   const [error, setError] =
     useState("");
@@ -73,8 +98,23 @@ export function ProfilePersonalInformation({
   const submissionLock =
     useRef(false);
 
+  // ===================================
+  // Detect Profile Changes
+  // ===================================
+
   const hasChanges =
-    name.trim() !== user.name.trim();
+    name.trim() !== user.name.trim() ||
+    phone.trim() !== initialPhone.trim() ||
+    image.trim() !== initialImage.trim();
+
+  const imageValidation =
+    profileImageSchema.safeParse(image);
+
+  const previewImage =
+    imageValidation.success &&
+    imageValidation.data
+      ? imageValidation.data
+      : undefined;
 
   // ===================================
   // Reset Form
@@ -82,6 +122,10 @@ export function ProfilePersonalInformation({
 
   function resetForm() {
     setName(user.name);
+
+    setPhone(initialPhone);
+
+    setImage(initialImage);
 
     setError("");
   }
@@ -91,7 +135,7 @@ export function ProfilePersonalInformation({
   // ===================================
 
   async function handleSubmit(
-    event: FormEvent<HTMLFormElement>
+    event: FormEvent<HTMLFormElement>,
   ) {
     event.preventDefault();
 
@@ -105,14 +149,16 @@ export function ProfilePersonalInformation({
     setError("");
 
     const result =
-      updateProfileNameSchema.safeParse({
+      updateProfileSchema.safeParse({
         name,
+        phone,
+        image,
       });
 
     if (!result.success) {
       setError(
         result.error.issues[0]?.message ??
-          "Enter a valid name."
+          "Enter valid profile information.",
       );
 
       return;
@@ -126,32 +172,39 @@ export function ProfilePersonalInformation({
       const response =
         await authClient.updateUser({
           name: result.data.name,
+
+          phone: result.data.phone,
+
+          image: result.data.image || null,
         });
 
       if (response.error) {
         setError(
           response.error.message ||
-            "Unable to update your profile."
+            "Unable to update your profile.",
         );
 
         return;
       }
 
       toast.success(
-        "Profile updated successfully."
+        "Profile updated successfully.",
       );
 
       try {
         await onUpdated();
+
       } catch {
         toast.error(
-          "Your profile was saved, but the latest account information could not be refreshed."
+          "Your profile was saved, but the latest account information could not be refreshed.",
         );
       }
+
     } catch {
       setError(
-        "The profile update could not be confirmed. Refresh your profile before trying again."
+        "The profile update could not be confirmed. Refresh your profile before trying again.",
       );
+
     } finally {
       submissionLock.current = false;
 
@@ -171,6 +224,140 @@ export function ProfilePersonalInformation({
         onSubmit={handleSubmit}
         className="space-y-6"
       >
+        {/* Profile Picture */}
+
+        <div className="space-y-4">
+          <Label htmlFor="profile-image">
+            Profile picture
+          </Label>
+
+          <div
+            className="
+              flex flex-wrap items-center gap-5
+              rounded-2xl border bg-muted/20
+              p-4 sm:p-5
+            "
+          >
+            <div className="relative">
+              <UserAvatar
+                name={name || user.name}
+                imageUrl={previewImage}
+                size="xl"
+              />
+
+              <div
+                className="
+                  absolute -bottom-1 -right-1
+                  flex size-8 items-center
+                  justify-center rounded-full
+                  border-2 border-background
+                  bg-primary
+                  text-primary-foreground
+                "
+              >
+                <Camera
+                  className="size-4"
+                  aria-hidden="true"
+                />
+              </div>
+            </div>
+
+            <div className="min-w-0 flex-1 space-y-2">
+              <p className="text-sm font-semibold">
+                Profile picture preview
+              </p>
+
+              <p
+                className="
+                  text-xs leading-relaxed
+                  text-muted-foreground
+                "
+              >
+                Add a public HTTPS image URL.
+                Your existing Google profile
+                picture can also be used.
+              </p>
+
+              {image.trim() && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={isPending}
+                  onClick={() => {
+                    setImage("");
+
+                    setError("");
+                  }}
+                  className="
+                    rounded-lg
+                    text-destructive
+                    hover:text-destructive
+                  "
+                >
+                  <Trash2
+                    className="size-3.5"
+                    aria-hidden="true"
+                  />
+
+                  Remove picture
+                </Button>
+              )}
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="profile-image">
+              Profile picture URL
+            </Label>
+
+            <div className="relative">
+              <Link2
+                aria-hidden="true"
+                className="
+                  pointer-events-none absolute
+                  left-3 top-1/2 size-4
+                  -translate-y-1/2
+                  text-muted-foreground
+                "
+              />
+
+              <Input
+                id="profile-image"
+                type="url"
+                value={image}
+                maxLength={2048}
+                disabled={isPending}
+                placeholder="https://example.com/profile.jpg"
+                aria-invalid={!imageValidation.success}
+                onChange={(event) => {
+                  setImage(event.target.value);
+
+                  setError("");
+                }}
+                className="pl-10"
+              />
+            </div>
+
+            {!imageValidation.success ? (
+              <p className="text-xs text-destructive">
+                Enter a valid HTTPS image URL.
+              </p>
+            ) : (
+              <p
+                className="
+                  text-xs text-muted-foreground
+                "
+              >
+                Leave empty to display your initials.
+                Changes are applied after saving.
+              </p>
+            )}
+          </div>
+        </div>
+
+        <div className="border-t" />
+
         {/* Full Name */}
 
         <div className="space-y-2">
@@ -184,11 +371,8 @@ export function ProfilePersonalInformation({
             value={name}
             maxLength={100}
             disabled={isPending}
-            aria-invalid={Boolean(error)}
             onChange={(event) => {
-              setName(
-                event.target.value
-              );
+              setName(event.target.value);
 
               setError("");
             }}
@@ -210,7 +394,12 @@ export function ProfilePersonalInformation({
           <div className="relative">
             <Mail
               aria-hidden="true"
-              className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+              className="
+                pointer-events-none absolute
+                left-3 top-1/2 size-4
+                -translate-y-1/2
+                text-muted-foreground
+              "
             />
 
             <Input
@@ -223,7 +412,12 @@ export function ProfilePersonalInformation({
 
             <LockKeyhole
               aria-hidden="true"
-              className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+              className="
+                pointer-events-none absolute
+                right-3 top-1/2 size-4
+                -translate-y-1/2
+                text-muted-foreground
+              "
             />
           </div>
 
@@ -235,30 +429,61 @@ export function ProfilePersonalInformation({
 
         {/* Phone Number */}
 
-        {phoneNumber !== undefined && (
-          <div className="space-y-2">
-            <Label htmlFor="profile-phone">
-              Phone number
-            </Label>
+        <div className="space-y-2">
+          <Label htmlFor="profile-phone">
+            Phone number
+          </Label>
+
+          <div className="relative">
+            <Phone
+              aria-hidden="true"
+              className="
+                pointer-events-none absolute
+                left-3 top-1/2 size-4
+                -translate-y-1/2
+                text-muted-foreground
+              "
+            />
 
             <Input
               id="profile-phone"
               type="tel"
-              value={phoneNumber ?? ""}
-              readOnly
-              placeholder="Not provided"
-              className="bg-muted/30"
+              autoComplete="tel"
+              inputMode="tel"
+              value={phone}
+              maxLength={14}
+              disabled={isPending}
+              placeholder="017XXXXXXXX"
+              onChange={(event) => {
+                setPhone(event.target.value);
+
+                setError("");
+              }}
+              className="pl-10"
             />
           </div>
-        )}
 
-        {/* Address */}
+          <p className="text-xs text-muted-foreground">
+            Enter a valid Bangladesh mobile
+            number, such as 017XXXXXXXX or
+            +88017XXXXXXXX.
+          </p>
+        </div>
+
+        {/* Existing Address */}
 
         {address !== undefined && (
           <div className="space-y-2">
             <Label>Address</Label>
 
-            <div className="min-h-20 wrap-break-word whitespace-pre-wrap rounded-lg border bg-muted/30 p-3 text-sm">
+            <div
+              className="
+                min-h-20 wrap-break-word
+                whitespace-pre-wrap
+                rounded-lg border
+                bg-muted/30 p-3 text-sm
+              "
+            >
               {address?.trim() ||
                 "Not provided"}
             </div>
@@ -270,7 +495,10 @@ export function ProfilePersonalInformation({
         {error && (
           <p
             role="alert"
-            className="rounded-lg bg-danger-muted p-3 text-sm text-destructive"
+            className="
+              rounded-lg bg-danger-muted
+              p-3 text-sm text-destructive
+            "
           >
             {error}
           </p>
@@ -282,13 +510,17 @@ export function ProfilePersonalInformation({
           <Button
             type="submit"
             disabled={
-              isPending || !hasChanges
+              isPending ||
+              !hasChanges ||
+              !imageValidation.success
             }
             className="rounded-xl"
           >
             {isPending ? (
               <LoaderCircle
-                className="size-4 motion-safe:animate-spin"
+                className="
+                  size-4 motion-safe:animate-spin
+                "
                 aria-hidden="true"
               />
             ) : (

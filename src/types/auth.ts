@@ -23,6 +23,10 @@ export interface CurrentUser {
 
   email: string;
 
+  image?: string | null;
+
+  phone?: string | null;
+
   role: UserRole;
 
   accountStatus: AccountStatus;

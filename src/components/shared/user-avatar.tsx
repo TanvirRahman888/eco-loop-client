@@ -1,35 +1,42 @@
 
+"use client";
+
 import {
   Avatar,
-  AvatarFallback,
   AvatarImage,
+  AvatarFallback,
 } from "@/components/ui/avatar";
-
-import { UserRound } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
 // =====================================
-// User Avatar Props
+// User Avatar Properties
 // =====================================
 
 interface UserAvatarProps {
-  name?: string | null;
+  name: string;
 
   imageUrl?: string | null;
 
-  size?: "sm" | "md" | "lg" | "xl";
-
-  decorative?: boolean;
+  size?:
+    | "xs"
+    | "sm"
+    | "md"
+    | "lg"
+    | "xl";
 
   className?: string;
+
+  decorative?: boolean;
 }
 
 // =====================================
 // Avatar Sizes
 // =====================================
 
-const avatarSizes = {
+const AVATAR_SIZES = {
+  xs: "size-6 text-[10px]",
+
   sm: "size-8 text-xs",
 
   md: "size-10 text-sm",
@@ -43,84 +50,103 @@ const avatarSizes = {
 // Generate User Initials
 // =====================================
 
-function getInitials(name?: string | null) {
-  const words = name
-    ?.trim()
-    .split(/\s+/)
-    .filter(Boolean);
-
-  if (!words?.length) {
-    return "";
-  }
-
-  const first = Array.from(words[0])[0] ?? "";
-
-  const last =
-    words.length > 1
-      ? Array.from(words[words.length - 1])[0] ?? ""
-      : "";
-
-  return `${first}${last}`.toLocaleUpperCase();
+function getInitials(
+  name: string,
+): string {
+  return (
+    name
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) =>
+        part.charAt(0).toUpperCase(),
+      )
+      .join("") || "EL"
+  );
 }
 
 // =====================================
-// User Avatar
+// Resolve Safe Profile Image URL
+// =====================================
+
+function getSafeImageUrl(
+  value?: string | null,
+): string | undefined {
+  if (!value?.trim()) {
+    return undefined;
+  }
+
+  try {
+    const url = new URL(value.trim());
+
+    if (
+      url.protocol !== "https:" ||
+      url.username ||
+      url.password ||
+      url.href.length > 2048
+    ) {
+      return undefined;
+    }
+
+    return url.href;
+
+  } catch {
+    return undefined;
+  }
+}
+
+// =====================================
+// Shared User Avatar
 // =====================================
 
 export function UserAvatar({
   name,
-
   imageUrl,
-
   size = "md",
-
-  decorative = false,
-
   className,
+  decorative = false,
 }: UserAvatarProps) {
-  const initials = getInitials(name);
-
-  const displayName =
-    name?.trim() || "User";
-
-  const imageSource =
-    imageUrl?.trim() || undefined;
+  const safeImageUrl =
+    getSafeImageUrl(imageUrl);
 
   return (
     <Avatar
-      role={decorative ? undefined : "img"}
+      className={cn(
+        AVATAR_SIZES[size],
+        className,
+      )}
+      aria-hidden={
+        decorative ? true : undefined
+      }
+      role={
+        decorative ? undefined : "img"
+      }
       aria-label={
         decorative
           ? undefined
-          : `${displayName}'s avatar`
+          : `${name}'s profile picture`
       }
-      aria-hidden={decorative || undefined}
-      className={cn(
-        avatarSizes[size],
-        className
-      )}
     >
-      {imageSource && (
+      {safeImageUrl && (
         <AvatarImage
-          src={imageSource}
+          key={safeImageUrl}
+          src={safeImageUrl}
           alt=""
           referrerPolicy="no-referrer"
+          className="object-cover"
         />
       )}
 
       <AvatarFallback
-        aria-hidden="true"
-        className={cn(
-          "bg-accent font-semibold text-accent-foreground",
-          "text-inherit"
-        )}
+        className="
+          bg-primary/10
+          font-semibold
+          text-primary
+          [font-size:inherit]
+        "
       >
-        {initials || (
-          <UserRound
-            className="size-1/2"
-            aria-hidden="true"
-          />
-        )}
+        {getInitials(name)}
       </AvatarFallback>
     </Avatar>
   );

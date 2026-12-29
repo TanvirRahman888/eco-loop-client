@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState } from "react";
@@ -7,21 +6,13 @@ import Link from "next/link";
 
 import { useRouter } from "next/navigation";
 
-import {
-  ChevronDown,
-  UserRound,
-  LogOut,
-  LoaderCircle,
-} from "lucide-react";
+import { ChevronDown, UserRound, LogOut, LoaderCircle } from "lucide-react";
 
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 
-import {
-  Avatar,
-  AvatarFallback,
-} from "@/components/ui/avatar";
+import { UserAvatar } from "@/components/shared/user-avatar";
 
 import {
   DropdownMenu,
@@ -32,35 +23,15 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-import {
-  DASHBOARD_ROLE_LABELS,
-} from "@/config/dashboard-navigation";
+import { DASHBOARD_ROLE_LABELS } from "@/config/dashboard-navigation";
 
 import { ROUTES } from "@/config/routes";
 
 import { useAuth } from "@/hooks/use-auth";
 
-import {
-  getApiErrorMessage,
-} from "@/lib/api/error-message";
+import { getApiErrorMessage } from "@/lib/api/error-message";
 
-// =====================================
-// User Initials
-// =====================================
 
-function getInitials(name: string): string {
-  return (
-    name
-      .trim()
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((part) =>
-        part.charAt(0).toUpperCase()
-      )
-      .join("") || "EL"
-  );
-}
 
 // =====================================
 // Dashboard User Menu
@@ -71,8 +42,7 @@ export function DashboardUserMenu() {
 
   const { user, logout } = useAuth();
 
-  const [isSigningOut, setIsSigningOut] =
-    useState(false);
+  const [isSigningOut, setIsSigningOut] = useState(false);
 
   // ===================================
   // Logout
@@ -88,17 +58,12 @@ export function DashboardUserMenu() {
     try {
       await logout();
 
-      toast.success(
-        "You have been signed out."
-      );
+      toast.success("You have been signed out.");
 
       router.replace(ROUTES.auth.login);
     } catch (error: unknown) {
       toast.error(
-        getApiErrorMessage(
-          error,
-          "Unable to sign out. Please try again."
-        )
+        getApiErrorMessage(error, "Unable to sign out. Please try again."),
       );
     } finally {
       setIsSigningOut(false);
@@ -109,8 +74,7 @@ export function DashboardUserMenu() {
     return null;
   }
 
-  const profileRoute =
-    ROUTES[user.role].profile;
+  const profileRoute = ROUTES[user.role].profile;
 
   return (
     <DropdownMenu>
@@ -125,16 +89,7 @@ export function DashboardUserMenu() {
             px-1.5 sm:px-2
           "
         >
-          <Avatar className="size-9">
-            <AvatarFallback
-              className="
-                bg-primary/10 font-semibold
-                text-primary
-              "
-            >
-              {getInitials(user.name)}
-            </AvatarFallback>
-          </Avatar>
+          <UserAvatar name={user.name} imageUrl={user.image} />
 
           <div className="hidden min-w-0 text-left sm:block">
             <p className="max-w-32 truncate text-sm font-semibold">
@@ -160,16 +115,10 @@ export function DashboardUserMenu() {
         </Button>
       </DropdownMenuTrigger>
 
-      <DropdownMenuContent
-        align="end"
-        sideOffset={8}
-        className="w-64"
-      >
+      <DropdownMenuContent align="end" sideOffset={8} className="w-64">
         <DropdownMenuLabel className="font-normal">
           <div className="space-y-1">
-            <p className="truncate text-sm font-semibold">
-              {user.name}
-            </p>
+            <p className="truncate text-sm font-semibold">{user.name}</p>
 
             <p className="break-all text-xs text-muted-foreground">
               {user.email}
@@ -185,11 +134,7 @@ export function DashboardUserMenu() {
 
         <DropdownMenuItem asChild>
           <Link href={profileRoute}>
-            <UserRound
-              className="size-4"
-              aria-hidden="true"
-            />
-
+            <UserRound className="size-4" aria-hidden="true" />
             My profile
           </Link>
         </DropdownMenuItem>
@@ -206,14 +151,9 @@ export function DashboardUserMenu() {
             focus:text-destructive
           "
         >
-          <LogOut
-            className="size-4"
-            aria-hidden="true"
-          />
+          <LogOut className="size-4" aria-hidden="true" />
 
-          {isSigningOut
-            ? "Signing out..."
-            : "Sign out"}
+          {isSigningOut ? "Signing out..." : "Sign out"}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
