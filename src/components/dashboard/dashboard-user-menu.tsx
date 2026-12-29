@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState } from "react";
@@ -6,7 +7,13 @@ import Link from "next/link";
 
 import { useRouter } from "next/navigation";
 
-import { ChevronDown, UserRound, LogOut, LoaderCircle } from "lucide-react";
+import {
+  ChevronDown,
+  UserRound,
+  LogOut,
+  LoaderCircle,
+  LayoutDashboard,
+} from "lucide-react";
 
 import { toast } from "sonner";
 
@@ -23,26 +30,42 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-import { DASHBOARD_ROLE_LABELS } from "@/config/dashboard-navigation";
+import {
+  DASHBOARD_ROLE_LABELS,
+} from "@/config/dashboard-navigation";
 
-import { ROUTES } from "@/config/routes";
+import {
+  ROUTES,
+  getDashboardRoute,
+} from "@/config/routes";
 
 import { useAuth } from "@/hooks/use-auth";
 
-import { getApiErrorMessage } from "@/lib/api/error-message";
+import {
+  getApiErrorMessage,
+} from "@/lib/api/error-message";
 
+// =====================================
+// User Menu Properties
+// =====================================
 
+interface DashboardUserMenuProps {
+  showDashboardLink?: boolean;
+}
 
 // =====================================
 // Dashboard User Menu
 // =====================================
 
-export function DashboardUserMenu() {
+export function DashboardUserMenu({
+  showDashboardLink = false,
+}: DashboardUserMenuProps) {
   const router = useRouter();
 
   const { user, logout } = useAuth();
 
-  const [isSigningOut, setIsSigningOut] = useState(false);
+  const [isSigningOut, setIsSigningOut] =
+    useState(false);
 
   // ===================================
   // Logout
@@ -58,13 +81,20 @@ export function DashboardUserMenu() {
     try {
       await logout();
 
-      toast.success("You have been signed out.");
+      toast.success(
+        "You have been signed out.",
+      );
 
       router.replace(ROUTES.auth.login);
+
     } catch (error: unknown) {
       toast.error(
-        getApiErrorMessage(error, "Unable to sign out. Please try again."),
+        getApiErrorMessage(
+          error,
+          "Unable to sign out. Please try again.",
+        ),
       );
+
     } finally {
       setIsSigningOut(false);
     }
@@ -74,7 +104,11 @@ export function DashboardUserMenu() {
     return null;
   }
 
-  const profileRoute = ROUTES[user.role].profile;
+  const profileRoute =
+    ROUTES[user.role].profile;
+
+  const dashboardRoute =
+    getDashboardRoute(user.role);
 
   return (
     <DropdownMenu>
@@ -89,7 +123,11 @@ export function DashboardUserMenu() {
             px-1.5 sm:px-2
           "
         >
-          <UserAvatar name={user.name} imageUrl={user.image} />
+          <UserAvatar
+            name={user.name}
+            imageUrl={user.image}
+            decorative
+          />
 
           <div className="hidden min-w-0 text-left sm:block">
             <p className="max-w-32 truncate text-sm font-semibold">
@@ -115,10 +153,18 @@ export function DashboardUserMenu() {
         </Button>
       </DropdownMenuTrigger>
 
-      <DropdownMenuContent align="end" sideOffset={8} className="w-64">
+      <DropdownMenuContent
+        align="end"
+        sideOffset={8}
+        className="w-64"
+      >
+        {/* Account Information */}
+
         <DropdownMenuLabel className="font-normal">
           <div className="space-y-1">
-            <p className="truncate text-sm font-semibold">{user.name}</p>
+            <p className="truncate text-sm font-semibold">
+              {user.name}
+            </p>
 
             <p className="break-all text-xs text-muted-foreground">
               {user.email}
@@ -132,14 +178,43 @@ export function DashboardUserMenu() {
 
         <DropdownMenuSeparator />
 
-        <DropdownMenuItem asChild>
+        {/* Dashboard Navigation */}
+
+        {showDashboardLink && (
+          <DropdownMenuItem
+            asChild
+            className="cursor-pointer"
+          >
+            <Link href={dashboardRoute}>
+              <LayoutDashboard
+                className="size-4"
+                aria-hidden="true"
+              />
+
+              Dashboard
+            </Link>
+          </DropdownMenuItem>
+        )}
+
+        {/* Profile Navigation */}
+
+        <DropdownMenuItem
+          asChild
+          className="cursor-pointer"
+        >
           <Link href={profileRoute}>
-            <UserRound className="size-4" aria-hidden="true" />
+            <UserRound
+              className="size-4"
+              aria-hidden="true"
+            />
+
             My profile
           </Link>
         </DropdownMenuItem>
 
         <DropdownMenuSeparator />
+
+        {/* Sign Out */}
 
         <DropdownMenuItem
           disabled={isSigningOut}
@@ -151,9 +226,14 @@ export function DashboardUserMenu() {
             focus:text-destructive
           "
         >
-          <LogOut className="size-4" aria-hidden="true" />
+          <LogOut
+            className="size-4"
+            aria-hidden="true"
+          />
 
-          {isSigningOut ? "Signing out..." : "Sign out"}
+          {isSigningOut
+            ? "Signing out..."
+            : "Sign out"}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

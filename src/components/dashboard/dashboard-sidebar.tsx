@@ -18,7 +18,6 @@ import {
 
 import {
   ROUTES,
-  getDashboardRoute,
 } from "@/config/routes";
 
 import { BRAND } from "@/config/brand";
@@ -60,10 +59,19 @@ export function DashboardSidebar({
 
       <div className="border-b px-5 py-5">
         <Link
-          href={getDashboardRoute(role)}
-          onClick={onNavigate}
-          className="flex items-center gap-3"
-        >
+  href={ROUTES.public.home}
+  aria-label="Go to EcoLoop homepage"
+  title="Go to homepage"
+  className="
+    flex items-center gap-3
+    rounded-xl
+    transition-opacity
+    hover:opacity-80
+    focus-visible:outline-none
+    focus-visible:ring-2
+    focus-visible:ring-ring
+  "
+>
           <span
             className="
               flex size-11 shrink-0

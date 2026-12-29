@@ -98,29 +98,17 @@ export function PublicAuthActions({
   // ===================================
 
   if (isAuthenticated && user) {
-    return (
-      <div
-        className={cn(
-          "flex gap-2",
+    // Preserve existing mobile navigation.
 
-          mobile
-            ? "flex-col"
-            : "items-center"
-        )}
-      >
+    if (mobile) {
+      return (
         <Button
           asChild
           variant="outline"
-          className={cn(
-            "rounded-xl",
-
-            mobile && "w-full"
-          )}
+          className="w-full rounded-xl"
         >
           <Link
-            href={getDashboardRoute(
-              user.role
-            )}
+            href={getDashboardRoute(user.role)}
             onClick={onNavigate}
           >
             <LayoutDashboard
@@ -131,11 +119,15 @@ export function PublicAuthActions({
             Dashboard
           </Link>
         </Button>
+      );
+    }
 
-        {!mobile && (
-          <DashboardUserMenu />
-        )}
-      </div>
+    // Desktop account dropdown.
+
+    return (
+      <DashboardUserMenu
+        showDashboardLink
+      />
     );
   }
 
@@ -150,7 +142,7 @@ export function PublicAuthActions({
 
         mobile
           ? "flex-col"
-          : "items-center"
+          : "items-center",
       )}
     >
       <Button
@@ -159,7 +151,7 @@ export function PublicAuthActions({
         className={cn(
           "rounded-xl",
 
-          mobile && "w-full"
+          mobile && "w-full",
         )}
       >
         <Link
@@ -175,7 +167,7 @@ export function PublicAuthActions({
         className={cn(
           "rounded-xl font-semibold",
 
-          mobile && "w-full"
+          mobile && "w-full",
         )}
       >
         <Link
