@@ -2,9 +2,12 @@
 "use client";
 
 import {
-  useEffect,
+  useRef,
+  useState,
   type ReactNode,
 } from "react";
+
+import Link from "next/link";
 
 import {
   usePathname,
@@ -13,10 +16,19 @@ import {
 
 import {
   LoaderCircle,
-  ShieldAlert,
+  LogIn,
+  LogOut,
+  LayoutDashboard,
+  RefreshCw,
 } from "lucide-react";
 
+import { toast } from "sonner";
+
 import { Button } from "@/components/ui/button";
+
+import {
+  AccessErrorScreen,
+} from "@/components/shared/access-error-screen";
 
 import { useAuth } from "@/hooks/use-auth";
 
@@ -53,107 +65,213 @@ export function AuthGuard({
     user,
     status,
     scope,
-    error,
     refreshSession,
     logout,
   } = useAuth();
 
+  const [isRefreshing, setIsRefreshing] =
+    useState(false);
+
+  const [isSigningOut, setIsSigningOut] =
+    useState(false);
+
+  const actionLock = useRef(false);
+
   const hasAllowedRole =
+    user !== null &&
     Boolean(user) &&
     (
       !roles ||
-      (
-        user !== null &&
-        roles.includes(user.role)
-      )
+      roles.includes(user.role)
     );
 
   // ===================================
-  // Authentication Redirects
+  // Sign In Navigation
   // ===================================
 
-  useEffect(() => {
-    if (status === "unauthenticated") {
-      const destination =
-        pathname + window.location.search;
+  function handleSignIn() {
+    const destination =
+      pathname + window.location.search;
 
-      router.replace(
-        `${ROUTES.auth.login}?redirect=${encodeURIComponent(destination)}`
-      );
-
-      return;
-    }
-
-    if (
-      status === "authenticated" &&
-      user &&
-      !hasAllowedRole
-    ) {
-      router.replace(
-        getDashboardRoute(user.role)
-      );
-    }
-  }, [
-    status,
-    pathname,
-    router,
-    user,
-    hasAllowedRole,
-  ]);
-
-  // ===================================
-  // Authentication Error
-  // ===================================
-
-  if (status === "error") {
-    return (
-      <main
-        id="main-content"
-        className="flex min-h-svh flex-col items-center justify-center gap-4 px-6 text-center"
-      >
-        <ShieldAlert
-          className="size-12 text-destructive"
-          aria-hidden="true"
-        />
-
-        <h1 className="text-xl font-semibold">
-          Unable to verify your session
-        </h1>
-
-        <p
-          role="alert"
-          className="max-w-md text-sm text-muted-foreground"
-        >
-          {error ||
-            "Please verify your connection and try again."}
-        </p>
-
-        <Button
-          onClick={() => {
-            void refreshSession();
-          }}
-        >
-          Try again
-        </Button>
-
-        <Button
-          variant="outline"
-          onClick={() => {
-            void logout()
-              .then(() =>
-                router.replace(ROUTES.auth.login)
-              )
-              .catch(() => undefined);
-          }}
-        >
-          Sign out
-        </Button>
-      </main>
+    router.replace(
+      `${ROUTES.auth.login}?redirect=${encodeURIComponent(destination)}`,
     );
   }
 
   // ===================================
-  // Loading and Redirection
+  // Refresh Session
+  // ===================================
+
+  async function handleRefresh() {
+    if (actionLock.current) {
+      return;
+    }
+
+    actionLock.current = true;
+
+    setIsRefreshing(true);
+
+    try {
+      await refreshSession();
+
+    } catch {
+      toast.error(
+        "Unable to verify your session. Please try again.",
+      );
+
+    } finally {
+      actionLock.current = false;
+
+      setIsRefreshing(false);
+    }
+  }
+
+  // ===================================
+  // Sign Out
+  // ===================================
+
+  async function handleLogout() {
+    if (actionLock.current) {
+      return;
+    }
+
+    actionLock.current = true;
+
+    setIsSigningOut(true);
+
+    try {
+      await logout();
+
+      router.replace(ROUTES.auth.login);
+
+    } catch {
+      toast.error(
+        "Unable to sign out. Please try again.",
+      );
+
+    } finally {
+      actionLock.current = false;
+
+      setIsSigningOut(false);
+    }
+  }
+
+  // ===================================
+  // Session Verification Error
+  // ===================================
+
+  if (status === "error") {
+    return (
+      <AccessErrorScreen
+        variant="session"
+        action={
+          <>
+            <Button
+              disabled={
+                isRefreshing || isSigningOut
+              }
+              onClick={() => {
+                void handleRefresh();
+              }}
+              className="min-h-11 rounded-xl"
+            >
+              <RefreshCw
+                className={
+                  isRefreshing
+                    ? "size-4 motion-safe:animate-spin"
+                    : "size-4"
+                }
+                aria-hidden="true"
+              />
+
+              {isRefreshing
+                ? "Checking..."
+                : "Try again"}
+            </Button>
+
+            <Button
+              variant="outline"
+              disabled={
+                isRefreshing || isSigningOut
+              }
+              onClick={() => {
+                void handleLogout();
+              }}
+              className="min-h-11 rounded-xl"
+            >
+              <LogOut
+                className="size-4"
+                aria-hidden="true"
+              />
+
+              {isSigningOut
+                ? "Signing out..."
+                : "Sign out"}
+            </Button>
+          </>
+        }
+      />
+    );
+  }
+
+  // ===================================
+  // Authentication Required — 401
+  // ===================================
+
+  if (status === "unauthenticated") {
+    return (
+      <AccessErrorScreen
+        variant="unauthorized"
+        action={
+          <Button
+            onClick={handleSignIn}
+            className="min-h-11 rounded-xl"
+          >
+            <LogIn
+              className="size-4"
+              aria-hidden="true"
+            />
+
+            Sign in to continue
+          </Button>
+        }
+      />
+    );
+  }
+
+  // ===================================
+  // Insufficient Permission — 403
+  // ===================================
+
+  if (
+    status === "authenticated" &&
+    user &&
+    !hasAllowedRole
+  ) {
+    return (
+      <AccessErrorScreen
+        variant="forbidden"
+        action={
+          <Button
+            asChild
+            className="min-h-11 rounded-xl"
+          >
+            <Link href={getDashboardRoute(user.role)}>
+              <LayoutDashboard
+                className="size-4"
+                aria-hidden="true"
+              />
+
+              My Dashboard
+            </Link>
+          </Button>
+        }
+      />
+    );
+  }
+
+  // ===================================
+  // Loading State
   // ===================================
 
   if (
@@ -164,11 +282,18 @@ export function AuthGuard({
     return (
       <main
         id="main-content"
-        className="flex min-h-svh flex-col items-center justify-center gap-3 px-6"
+        className="
+          flex min-h-svh flex-col
+          items-center justify-center
+          gap-3 bg-background px-6
+        "
         aria-busy="true"
       >
         <LoaderCircle
-          className="size-8 motion-safe:animate-spin text-primary"
+          className="
+            size-8 text-primary
+            motion-safe:animate-spin
+          "
           aria-hidden="true"
         />
 
@@ -181,6 +306,10 @@ export function AuthGuard({
       </main>
     );
   }
+
+  // ===================================
+  // Authorized Content
+  // ===================================
 
   return <>{children}</>;
 }
